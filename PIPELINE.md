@@ -15,7 +15,7 @@
 | **ขั้นที่ 2 — โหนดจริงทีละตัว (3 โหนดแรก)** | `Done` | `ducker_pii` `66.47 ms`, `ducker_time` `3.90 ms`, `ducker_address` `6.11 ms`, ท่อรวม 3 โหนด `109.12 ms`, Concurrency `15/15` |
 | **ขั้นที่ 3A — Self-Hosted Docker & CI** | `Done` | `Dockerfile` (Python 3.11-slim, UID 1000, port `7860`), `docker-compose.yml`, `.env.example`, `dependabot.yml`, `docker-build` CI |
 | **ขั้นที่ 3B — Vercel Services Config & Pre-fetch Build** | `Done` | ลบไฟล์ HF Spaces, เพิ่ม `.vercelignore`, `[tool.vercel]`, `prefetch_models.py` (`100.68 MB`), `ducker_pii` `50.41 ms`, 3-node `111.05 ms` |
-| **ขั้นที่ 4 — Frontend (Next.js + Tailwind)** | `Next` | เลย์เอาต์ 3 โซน (`RagMap` → Playground → Export) + Vercel Service Bindings (`vercel.json`) + Cold Start UX |
+| **ขั้นที่ 4 — Frontend (Next.js + Tailwind)** | `In Progress (Local Verified, Ready for Vercel Deploy)` | เลย์เอาต์ 3 โซน (`RagMap` → Playground → Export) + Service Bindings (`vercel.json`) + `lint`/`build` ผ่าน |
 | **ขั้นที่ 5 — เอกสาร & เดโม** | `Pending` | `README.md` (RAG Map, CI badge, GIF 30–60s, Chroma snippet) + `docs/ADDING_NEW_NODE.md` |
 | **ขั้นที่ 6 — ทดสอบขยายระบบ (โหนดที่ 4)** | `Pending` | เพิ่ม `ducker_chunk` (`model: none`, `rag_stage: chunk`) + เปิด Preset 3 `RAG Ready` (`ducker_pii → ducker_chunk`) |
 

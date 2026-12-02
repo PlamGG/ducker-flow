@@ -3,6 +3,8 @@
 **/__pycache__/
 backend/tests/
 .git/
+frontend/node_modules/
+frontend/.next/
 .next/cache/
 .pytest_cache/
 .ruff_cache/
