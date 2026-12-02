@@ -37,7 +37,8 @@ def main() -> None:
             print(f"[prefetch] Saved {dest} ({dest.stat().st_size / (1024 * 1024):.2f} MB)")
         except Exception as exc:
             print(
-                f"[prefetch] ERROR downloading '{remote_name}' from {HF_REPO_ID}@{HF_REVISION}: {exc}",
+                f"[prefetch] ERROR downloading '{remote_name}' "
+                f"from {HF_REPO_ID}@{HF_REVISION}: {exc}",
                 file=sys.stderr,
             )
             sys.exit(1)
