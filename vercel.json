@@ -3,12 +3,10 @@
   "services": {
     "frontend": {
       "framework": "nextjs",
-      "rootDirectory": "frontend",
       "routePrefix": "/"
     },
     "backend": {
       "framework": "fastapi",
-      "rootDirectory": "backend",
       "type": "internal",
       "memory": 2048,
       "maxDuration": 300,
