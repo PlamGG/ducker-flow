@@ -4,7 +4,6 @@
     "frontend": {
       "framework": "nextjs",
       "root": "frontend",
-      "routePrefix": "/",
       "bindings": [
         {
           "type": "service",
