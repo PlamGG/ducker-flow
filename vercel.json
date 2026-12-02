@@ -3,14 +3,19 @@
   "services": {
     "frontend": {
       "framework": "nextjs",
-      "root": "frontend"
+      "root": "frontend",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "backend",
+          "format": "url",
+          "env": "VERCEL_SERVICE_BACKEND_URL"
+        }
+      ]
     },
     "backend": {
       "framework": "fastapi",
-      "root": "backend",
-      "memory": 2048,
-      "maxDuration": 300,
-      "excludeFiles": "{.venv/**,tests/**,__pycache__/**,.pytest_cache/**,.ruff_cache/**}"
+      "root": "backend"
     }
   }
 }
