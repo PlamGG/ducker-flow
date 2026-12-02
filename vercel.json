@@ -2,10 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
     "frontend": {
-      "framework": "nextjs"
+      "framework": "nextjs",
+      "root": "frontend"
     },
     "backend": {
       "framework": "fastapi",
+      "root": "backend",
       "type": "internal",
       "memory": 2048,
       "maxDuration": 300,
