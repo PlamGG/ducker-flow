@@ -1,6 +1,8 @@
 """Pre-download DuckerPII ONNX INT8 artifacts for Vercel Function bundling."""
 
+import os
 import shutil
+import sys
 from pathlib import Path
 
 from huggingface_hub import hf_hub_download
@@ -17,7 +19,7 @@ FILES = {
 def main() -> None:
     backend_root = Path(__file__).resolve().parents[1]
     target_dir = backend_root / "models" / "ducker_pii"
-    target_dir.mkdir(parents=True, exist_ok=True)
+    os.makedirs(target_dir, exist_ok=True)
 
     for remote_name, local_name in FILES.items():
         dest = target_dir / local_name
@@ -25,13 +27,20 @@ def main() -> None:
             print(f"[prefetch] Skipping existing {dest}")
             continue
 
-        cached_path = hf_hub_download(
-            repo_id=HF_REPO_ID,
-            filename=remote_name,
-            revision=HF_REVISION,
-        )
-        shutil.copyfile(cached_path, dest)
-        print(f"[prefetch] Saved {dest} ({dest.stat().st_size / (1024 * 1024):.2f} MB)")
+        try:
+            cached_path = hf_hub_download(
+                repo_id=HF_REPO_ID,
+                filename=remote_name,
+                revision=HF_REVISION,
+            )
+            shutil.copyfile(cached_path, dest)
+            print(f"[prefetch] Saved {dest} ({dest.stat().st_size / (1024 * 1024):.2f} MB)")
+        except Exception as exc:
+            print(
+                f"[prefetch] ERROR downloading '{remote_name}' from {HF_REPO_ID}@{HF_REVISION}: {exc}",
+                file=sys.stderr,
+            )
+            sys.exit(1)
 
 
 if __name__ == "__main__":
