@@ -17,7 +17,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "DuckerFlow — Modular Thai NLP & PDPA-Safe RAG Pipeline Studio",
   description:
-    "ชั้นเตรียมข้อมูลก่อนเข้า RAG สำหรับภาษาไทย: ทดลองต่อท่อ สลับลำดับโหนด ดู Trace/Diff และ Export cURL",
+    "ชั้นเตรียมข้อมูลก่อนเข้า RAG สำหรับภาษาไทย: ต่อบล็อกโมดูล สลับลำดับโหนด ดู Trace/Diff และ Export cURL",
 };
 
 export default function RootLayout({
@@ -30,7 +30,7 @@ export default function RootLayout({
       lang="th"
       className={`${ibmPlexThai.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-[#09090B] font-sans text-[#FAFAFA] antialiased selection:bg-purple-500/30 selection:text-purple-100">
+      <body className="min-h-screen bg-[#FAFAFC] bg-dot-grid font-sans text-gray-900 antialiased selection:bg-purple-200 selection:text-purple-900">
         {children}
       </body>
     </html>

@@ -18,7 +18,7 @@ export default function ExportSection({
   const [copiedCurl, setCopiedCurl] = useState(false);
 
   const jsonString = result ? JSON.stringify(result, null, 2) : "{}";
-  const curlCommand = `curl -X POST http://127.0.0.1:7860/v1/pipeline/run \\
+  const curlCommand = `curl -X POST https://ducker-flow-api.vercel.app/v1/pipeline/run \\
   -H "Content-Type: application/json" \\
   -d '${JSON.stringify({ input_text: inputText, steps }).replace(/'/g, "'\\''")}'`;
 
@@ -29,43 +29,46 @@ export default function ExportSection({
   };
 
   return (
-    <section className="rounded-xl border border-white/10 bg-[#12121A] p-4 shadow-lg shadow-black/20">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <section
+      aria-label="Output and Export"
+      className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5"
+    >
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-[#FAFAFA]">
-            ผลลัพธ์นี้ไปต่อที่ไหน (Output &amp; Export)
+          <h2 className="text-sm font-semibold text-gray-900">
+            Output &amp; Export
           </h2>
-          <p className="text-xs text-[#A1A1AA]">
+          <p className="text-xs text-gray-500">
             ส่งต่อ{" "}
-            <code className="rounded bg-white/5 px-1 font-mono text-purple-300">
+            <code className="rounded bg-purple-50 px-1.5 py-0.5 font-mono text-purple-700">
               final_text
             </code>{" "}
             /{" "}
-            <code className="rounded bg-white/5 px-1 font-mono text-purple-300">
+            <code className="rounded bg-purple-50 px-1.5 py-0.5 font-mono text-purple-700">
               chunks
             </code>{" "}
-            เข้า Embedding / Vector DB ของคุณ (เช่น Chroma หรือ Qdrant)
+            เข้า Embedding หรือ Vector DB ของคุณ (Chroma / Qdrant)
           </p>
         </div>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={() => copyText(jsonString, setCopiedJson)}
-            className="rounded-lg border border-white/15 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-purple-500/40 hover:bg-zinc-800"
+            className="cursor-pointer rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors duration-150 hover:border-purple-300 hover:bg-purple-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-600"
           >
             {copiedJson ? "Copied!" : "Copy JSON"}
           </button>
           <button
             type="button"
             onClick={() => copyText(curlCommand, setCopiedCurl)}
-            className="rounded-lg border border-purple-500/40 bg-purple-600/20 px-3 py-1.5 text-xs font-medium text-purple-200 transition hover:bg-purple-600/30"
+            className="cursor-pointer rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-medium text-white transition-colors duration-150 hover:bg-purple-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-600"
           >
             {copiedCurl ? "Copied!" : "Export cURL"}
           </button>
         </div>
       </div>
 
-      <pre className="max-h-72 overflow-auto rounded-lg border border-white/10 bg-[#09090B] p-3 font-mono text-xs leading-relaxed text-zinc-200">
+      <pre className="max-h-72 overflow-auto rounded-xl bg-gray-900 p-3.5 font-mono text-xs leading-relaxed text-gray-100">
         {jsonString}
       </pre>
     </section>
