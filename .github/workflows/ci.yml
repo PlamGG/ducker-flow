@@ -1,0 +1,51 @@
+name: DuckerFlow CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-ci:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Lint with ruff
+        run: ruff check app tests
+
+      - name: Run integration tests (mock adapters)
+        env:
+          DUCKER_USE_MOCK: "true"
+        run: pytest tests/test_integration.py tests/test_presets.py -v
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build backend Docker image
+        run: docker build -t duckerflow-backend ./backend
+
+      - name: Smoke test running container (UID 1000)
+        run: |
+          docker run -d --name df-test -p 7860:7860 -e DUCKER_USE_MOCK=true duckerflow-backend
+          sleep 4
+          if ! curl -f http://localhost:7860/v1/health || ! curl -f http://localhost:7860/v1/nodes; then
+            docker logs df-test
+            exit 1
+          fi
+          docker rm -f df-test

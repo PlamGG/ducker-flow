@@ -1,0 +1,11 @@
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
+backend/models/
+*.onnx
+frontend/.next/
+frontend/node_modules/

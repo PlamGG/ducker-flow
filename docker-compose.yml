@@ -1,0 +1,29 @@
+services:
+  duckerflow-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: duckerflow-backend
+    ports:
+      - "7860:7860"
+    env_file:
+      - .env
+    volumes:
+      - hf_cache:/tmp/hf_cache
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:7860/v1/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # Future Heavy Sidecar Services (uncomment when ducker_ocr / ducker_query Tier 2 are enabled)
+  # ducker-ocr-sidecar:
+  #   image: duckerflow-ocr:latest
+  #   ports: ["8001:8001"]
+  # ducker-query-sidecar:
+  #   image: duckerflow-query:latest
+  #   ports: ["8002:8002"]
+
+volumes:
+  hf_cache:

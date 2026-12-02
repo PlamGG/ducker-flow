@@ -1,0 +1,33 @@
+# DuckerFlow — Implementation Pipeline & Progress Tracker
+
+> **กฎการทำงาน:**
+> 1. ทำให้ท่อรัน end-to-end ผ่านก่อนเสมอ แล้วค่อยเพิ่มของจริงทีละชิ้น
+> 2. ห้ามเพิ่มฟีเจอร์นอกขอบเขต (ไม่มี login, ไม่มี DB, ไม่โฮสต์ OCR engine/Vector DB/LLM)
+> 3. หากมีเรื่องไม่ชัดให้ถามก่อนเดา
+> 4. หยุดรายงานผลหลังจบแต่ละขั้น
+
+## ตารางสรุปสถานะรวม (Status Overview)
+
+| ขั้นตอน | สถานะ | ผลลัพธ์หลัก / ตัวเลขที่ Verified |
+| :--- | :---: | :--- |
+| **ขั้นที่ 0 — Export ONNX `ducker_pii`** | `Done` | `onnx/model_int8.onnx` 100.68 MB, Span F1 `0.9954`, P95 `252.47 ms`, pin rev `fccf4757e95b7b08fa874c29d30f7ce482a2a8ba` |
+| **ขั้นที่ 1 — Skeleton + Mock + CI** | `Done` | `schemas.py`, `adapters/base.py`, `registry.py` (7 โหนด), `main.py`, mock adapters, CI (`ruff` + `pytest` 5/5 ผ่าน) |
+| **ขั้นที่ 2 — โหนดจริงทีละตัว (3 โหนดแรก)** | `Done` | `ducker_pii` `66.47 ms`, `ducker_time` `3.90 ms`, `ducker_address` `6.11 ms`, ท่อรวม 3 โหนด `109.12 ms`, Concurrency `15/15` |
+| **ขั้นที่ 3A — Self-Hosted Docker & CI** | `Done` | `Dockerfile` (Python 3.11-slim, UID 1000, port `7860`), `docker-compose.yml`, `.env.example`, `dependabot.yml`, `docker-build` CI |
+| **ขั้นที่ 3B — Vercel Services Config & Pre-fetch Build** | `Done` | ลบไฟล์ HF Spaces, เพิ่ม `.vercelignore`, `[tool.vercel]`, `prefetch_models.py` (`100.68 MB`), `ducker_pii` `50.41 ms`, 3-node `111.05 ms` |
+| **ขั้นที่ 4 — Frontend (Next.js + Tailwind)** | `Next` | เลย์เอาต์ 3 โซน (`RagMap` → Playground → Export) + Vercel Service Bindings (`vercel.json`) + Cold Start UX |
+| **ขั้นที่ 5 — เอกสาร & เดโม** | `Pending` | `README.md` (RAG Map, CI badge, GIF 30–60s, Chroma snippet) + `docs/ADDING_NEW_NODE.md` |
+| **ขั้นที่ 6 — ทดสอบขยายระบบ (โหนดที่ 4)** | `Pending` | เพิ่ม `ducker_chunk` (`model: none`, `rag_stage: chunk`) + เปิด Preset 3 `RAG Ready` (`ducker_pii → ducker_chunk`) |
+
+---
+
+## รายละเอียดเช็กลิสต์แต่ละขั้น
+
+* [x] **ขั้นที่ 0 — Export ONNX `ducker_pii`:** สำเร็จ (`100.68 MB`, Span F1 `0.9954`, P95 `252.47 ms`, pin rev `fccf4757e95b7b08fa874c29d30f7ce482a2a8ba`)
+* [x] **ขั้นที่ 1 — Skeleton + Mock + CI:** สำเร็จ (`schemas.py`, `adapters/base.py`, `registry.py` 7 โหนด + `rag_stage`/`version`/`model`, `main.py`, mock adapters, CI; `ruff` + `pytest` ผ่าน)
+* [x] **ขั้นที่ 2 — โหนดจริงทีละตัว (3 โหนดแรก):** สำเร็จ (`ducker_pii` `66.47 ms`, `ducker_time` `3.90 ms`, `ducker_address` `6.11 ms`, ท่อรวม 3 โหนด warm latency `109.12 ms`, Concurrency `15/15`, Preset Regression & Order Sensitivity ผ่าน)
+* [x] **ขั้นที่ 3A — Self-Hosted Docker & CI:** สำเร็จ (`Dockerfile` Python 3.11-slim UID 1000 port `7860`, `.dockerignore`, `docker-compose.yml`, `.env.example`, `dependabot.yml`, และ `docker-build` container smoke test ใน `ci.yml`)
+* [x] **ขั้นที่ 3B — Vercel Services Config & Pre-fetch Build:** ลบไฟล์ HF Spaces (`backend/README.md`, `deploy-hf.yml`, `keepalive.yml`), เพิ่ม `.vercelignore`, `[tool.vercel]` ใน `pyproject.toml`, `backend/scripts/prefetch_models.py`, ปรับ `ducker_pii.py` & `main.py` รองรับ local cache `/tmp`, ตั้ง `ORT_INTRA_OP_THREADS=1` *(Verified: `ruff` ผ่าน, Mock CI 6/6, Smoke 6/6: `ducker_pii` `50.41 ms`, 3-node `111.05 ms`)*
+* [ ] **ขั้นที่ 4 — Frontend (Next.js + Tailwind — เลย์เอาต์ 3 โซน + Service Bindings):** หน้าเดียว Playground → เชื่อม `backend/` ผ่าน Vercel Service Bindings (`vercel.json`) → ดึง `/v1/nodes` & `/v1/presets` + Cold Start UX + Static Precomputed → `RagMap` (โซนบน) → Trace ก่อน → Diff (`lazy import`) → โซนล่าง JSON + Export cURL (`"ส่งต่อเข้า Embedding / Vector DB ของคุณ"`) → Deploy Vercel Services
+* [ ] **ขั้นที่ 5 — เอกสาร & เดโม:** เขียน `README.md` (หลักการ "ชั้นเตรียมข้อมูลก่อนเข้า RAG", แผนภาพ RAG Map, CI badge, GIF เดโม 30–60 วินาที, snippet Chroma + ลิงก์ Qdrant บรรทัดเดียว) และ `docs/ADDING_NEW_NODE.md`
+* [ ] **ขั้นที่ 6 — ทดสอบขยายระบบ (โหนดที่ 4):** ใช้ `docs/ADDING_NEW_NODE.md` เพิ่ม `ducker_chunk` (`model: none`, pin commit/tag, `rag_stage: chunk`) พร้อมเปิดใช้งาน Preset 3 RAG Ready (`ducker_pii` → `ducker_chunk`) *(ส่วน `notebooks/` ทำเป็นส่วนเสริมหลังจบขั้นที่ 6)*

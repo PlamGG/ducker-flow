@@ -1,0 +1,38 @@
+"""Pre-download DuckerPII ONNX INT8 artifacts for Vercel Function bundling."""
+
+import shutil
+from pathlib import Path
+
+from huggingface_hub import hf_hub_download
+
+HF_REPO_ID = "DuckerMaster/DuckerPII-Thai-Base"
+HF_REVISION = "fccf4757e95b7b08fa874c29d30f7ce482a2a8ba"
+FILES = {
+    "onnx/model_int8.onnx": "model_int8.onnx",
+    "tokenizer.json": "tokenizer.json",
+    "config.json": "config.json",
+}
+
+
+def main() -> None:
+    backend_root = Path(__file__).resolve().parents[1]
+    target_dir = backend_root / "models" / "ducker_pii"
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    for remote_name, local_name in FILES.items():
+        dest = target_dir / local_name
+        if dest.is_file() and dest.stat().st_size > 0:
+            print(f"[prefetch] Skipping existing {dest}")
+            continue
+
+        cached_path = hf_hub_download(
+            repo_id=HF_REPO_ID,
+            filename=remote_name,
+            revision=HF_REVISION,
+        )
+        shutil.copyfile(cached_path, dest)
+        print(f"[prefetch] Saved {dest} ({dest.stat().st_size / (1024 * 1024):.2f} MB)")
+
+
+if __name__ == "__main__":
+    main()
