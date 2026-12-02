@@ -8,7 +8,6 @@
     "backend": {
       "framework": "fastapi",
       "root": "backend",
-      "type": "internal",
       "memory": 2048,
       "maxDuration": 300,
       "excludeFiles": "{.venv/**,tests/**,__pycache__/**,.pytest_cache/**,.ruff_cache/**}"
