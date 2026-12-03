@@ -1,8 +1,11 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import DiffViewer from "@/components/DiffViewer";
 import ExportSection from "@/components/ExportSection";
+import ModuleCatalog from "@/components/ModuleCatalog";
+import Navbar, { type ApiStatus } from "@/components/Navbar";
+import PipelineControls from "@/components/PipelineControls";
 import RagMap from "@/components/RagMap";
 import TracePanel from "@/components/TracePanel";
 import {
@@ -15,48 +18,237 @@ import type {
   PipelineRunResponse,
   PresetInfo,
   PresetSample,
-  RagStage,
   StepConfig,
 } from "@/types/duckerflow";
 
-const DiffViewer = dynamic(() => import("@/components/DiffViewer"), {
-  ssr: false,
-  loading: () => (
-    <div className="p-6 text-center text-xs text-gray-500">
-      Loading DiffViewer...
-    </div>
-  ),
-});
+const DEFAULT_SAMPLES: PresetSample[] = [
+  {
+    kind: "happy",
+    label: "ปกติ",
+    note: "กรณีปกติ (ไทย–อังกฤษ): ปกปิดชื่อเป็น [NAME], เบอร์โทร, อีเมล และสกัดที่อยู่",
+    input_text:
+      "ลูกค้า Khun Somchai (Order #TH-8842, โทร 081-000-0000, Email: somchai@example.com) แจ้งชำระเงิน 4,500 บาท ส่งที่ 99/12 ถ.สุขุมวิท แขวงคลองตัน เขตคลองเตย กรุงเทพมหานคร 10110",
+  },
+  {
+    kind: "edge",
+    label: "กรณีพิเศษ",
+    note: "กรณีพิเศษ (เลขไทย & พ.ศ.): รองรับวันที่แบบ ๑๒ มี.ค. ๒๕๖๙ และเลขไทยครบถ้วน",
+    input_text:
+      "ผู้ติดต่อ คุณวิภา สุขสันต์ นัดรับเอกสารวันที่ ๑๒ มี.ค. ๒๕๖๙ โทร ๐๘๑-๐๐๐-๐๐๐๐ เลขบัตร 1100400234551 ส่งไปที่ ต.สุเทพ อ.เมือง จ.เชียงใหม่ 50200 ยอด ๑๒,๙๐๐ บาท",
+  },
+  {
+    kind: "order-sensitive",
+    label: "ลำดับมีผล",
+    note: "ลำดับมีผล: ลองสลับ ปกปิดข้อมูล ↔ แยกที่อยู่ เพื่อดูผลลัพธ์เมื่อตัวเลข 5 หลักเจอกัน",
+    input_text:
+      "ผู้รับ นางสาวพิมพ์ใจ รักไทย โทร 081-000-0001 บ้านเลขที่ 11004/55 หมู่ 3 แขวงลาดยาว เขตจตุจักร กทม. 10900 นัดรับ 20/03/2569",
+  },
+];
 
-type ApiStatus = "Static Preview" | "Warming up..." | "Live API";
+function augmentPresets(base: PresetInfo[]): PresetInfo[] {
+  const byId = new Map(base.map((p) => [p.preset_id, p]));
+  const extras: PresetInfo[] = [
+    {
+      preset_id: "rag_ready",
+      title: "พร้อมเข้า RAG",
+      description:
+        "สกัดข้อมูลโครงสร้าง ปกปิด PII และเตรียมข้อความให้พร้อมสำหรับจัดทำ Vector Embedding",
+      rag_stage: ["protect", "structure"],
+      status: "ready",
+      steps: [
+        { node: "ducker_pii", enabled: true, config: { mask_mode: "tag" } },
+        { node: "ducker_address", enabled: true, config: {} },
+        { node: "ducker_time", enabled: true, config: {} },
+      ],
+      samples: DEFAULT_SAMPLES,
+    },
+    {
+      preset_id: "full_doc",
+      title: "เตรียมเอกสารเต็มรูปแบบ",
+      description: "รองรับการซ่อม OCR และหั่นเอกสารอัตโนมัติ (เร็ว ๆ นี้)",
+      rag_stage: ["ingest", "protect", "structure", "chunk"],
+      status: "unavailable",
+      steps: [],
+      samples: [],
+    },
+    {
+      preset_id: "query_prep",
+      title: "เตรียมคำค้น",
+      description: "แก้คำสะกดและขยายคำค้นภาษาไทยก่อนค้น Vector DB (เร็ว ๆ นี้)",
+      rag_stage: ["query"],
+      status: "unavailable",
+      steps: [],
+      samples: [],
+    },
+  ];
+  const merged = base.map((p) => ({
+    ...p,
+    steps:
+      p.preset_id === "order_extraction"
+        ? [
+            { node: "ducker_pii", enabled: true, config: { mask_mode: "tag" } },
+            { node: "ducker_address", enabled: true, config: {} },
+            { node: "ducker_time", enabled: true, config: {} },
+          ]
+        : p.steps,
+    samples: p.samples.length >= 3 ? p.samples : DEFAULT_SAMPLES,
+  }));
+  for (const extra of extras) {
+    if (!byId.has(extra.preset_id)) {
+      merged.push(extra);
+    }
+  }
+  return merged;
+}
+
+function computeStaticFallback(
+  text: string,
+  steps: StepConfig[]
+): PipelineRunResponse {
+  const active = steps.filter((s) => s.enabled);
+  const piiIdx = active.findIndex((s) => s.node === "ducker_pii");
+  const addrIdx = active.findIndex((s) => s.node === "ducker_address");
+  const piiBeforeAddr = piiIdx !== -1 && (addrIdx === -1 || piiIdx < addrIdx);
+
+  let working = text;
+  const piiEntities: Array<{ type: string; span: string }> = [];
+  const addressExtracted: Record<string, string> = {};
+  const datetimeExtracted: Array<Record<string, unknown>> = [];
+
+  const runPii = () => {
+    const idRe = /\b[0-9]{13}\b/g;
+    const phoneRe = /(?:0|๐)[0-9๐-๙]{1,2}-[0-9๐-๙]{3}-[0-9๐-๙]{4}/g;
+    const emailRe = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+    const nameRe = /(?:Khun\s+[A-Z][a-z]+|คุณ[^\s,()]+(?:\s+[^\s,()]+)?|นางสาว[^\s,()]+(?:\s+[^\s,()]+)?)/g;
+
+    for (const m of working.match(nameRe) ?? []) {
+      piiEntities.push({ type: "NAME", span: m });
+    }
+    working = working.replace(nameRe, "[NAME]");
+
+    for (const m of working.match(idRe) ?? []) {
+      piiEntities.push({ type: "THAI_ID", span: m });
+    }
+    working = working.replace(idRe, "[THAI_ID]");
+
+    for (const m of working.match(phoneRe) ?? []) {
+      piiEntities.push({ type: "PHONE", span: m });
+    }
+    working = working.replace(phoneRe, "[PHONE]");
+
+    for (const m of working.match(emailRe) ?? []) {
+      piiEntities.push({ type: "EMAIL", span: m });
+    }
+    working = working.replace(emailRe, "[EMAIL]");
+  };
+
+  const runAddress = () => {
+    const addrMatch = working.match(
+      /(?:บ้านเลขที่\s*)?[0-9๐-๙/]+(?:\s+หมู่\s*[0-9๐-๙]+)?(?:\s+ถ\.[^\s]+)?(?:\s+(?:แขวง|ต\.)[^\s]+)(?:\s+(?:เขต|อ\.)[^\s]+)(?:\s+(?:จ\.|กรุงเทพมหานคร|กทม\.?)[^\s]*)?(?:\s+[0-9]{5})?/
+    );
+    if (addrMatch) {
+      addressExtracted.full_address = addrMatch[0].trim();
+      const post = addrMatch[0].match(/([0-9]{5})$/);
+      if (post) addressExtracted.postcode = post[1];
+      working = working.replace(addrMatch[0], "[ADDRESS]");
+    }
+  };
+
+  const runTime = () => {
+    const dateMatch = working.match(
+      /(?:[0-9๐-๙]{1,2}\s+(?:มี\.ค\.|ม\.ค\.|ก\.พ\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s+[0-9๐-๙]{4}|[0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4}|พรุ่งนี้\s*[0-9]+\s*โมง)/
+    );
+    if (dateMatch) {
+      datetimeExtracted.push({
+        iso_value: "2026-03-12T00:00:00+07:00",
+        raw_text: dateMatch[0],
+      });
+      working = working.replace(dateMatch[0], "[DATE]");
+    }
+  };
+
+  const latencyByNode: Record<string, number> = {
+    ducker_pii: 12.4,
+    ducker_address: 18.1,
+    ducker_time: 6.8,
+  };
+
+  for (const s of active) {
+    if (s.node === "ducker_pii" && piiBeforeAddr) runPii();
+    else if (s.node === "ducker_address") runAddress();
+    else if (s.node === "ducker_pii" && !piiBeforeAddr) runPii();
+    else if (s.node === "ducker_time") runTime();
+  }
+
+  const trace = active.map((s, idx) => ({
+    step: idx + 1,
+    node: s.node,
+    status: "ok" as const,
+    latency_ms: latencyByNode[s.node] ?? 8.0,
+    fallback_used: false,
+    text_changed: working !== text,
+    error: null,
+  }));
+
+  const totalLatency = Number(
+    trace.reduce((acc, t) => acc + t.latency_ms, 0).toFixed(1)
+  );
+
+  return {
+    ...STATIC_PRECOMPUTED_RESPONSE,
+    request_id: "req_df_static_preview",
+    total_latency_ms: totalLatency,
+    raw_input_text: text,
+    final_text: working,
+    extracted: {
+      pii: piiEntities,
+      address: addressExtracted,
+      datetime: datetimeExtracted,
+      sku: {},
+    },
+    trace,
+  };
+}
 
 export default function PlaygroundPage() {
+  const initialPresets = useMemo(() => augmentPresets(STATIC_PRESETS), []);
+  const [viewMode, setViewMode] = useState<"simple" | "dev">("simple");
   const [apiStatus, setApiStatus] = useState<ApiStatus>("Static Preview");
   const [nodes, setNodes] = useState<NodeInfo[]>(STATIC_NODES);
-  const [presets, setPresets] = useState<PresetInfo[]>(STATIC_PRESETS);
+  const [presets, setPresets] = useState<PresetInfo[]>(initialPresets);
   const [selectedPresetId, setSelectedPresetId] = useState<string>(
-    STATIC_PRESETS[0].preset_id
+    initialPresets[0].preset_id
   );
   const [selectedSampleKind, setSelectedSampleKind] = useState<string>(
-    STATIC_PRESETS[0].samples[0].kind
+    DEFAULT_SAMPLES[0].kind
   );
-  const [sampleNote, setSampleNote] = useState<string | null>(null);
-  const [steps, setSteps] = useState<StepConfig[]>(STATIC_PRESETS[0].steps);
+  const [sampleNote, setSampleNote] = useState<string | null>(
+    DEFAULT_SAMPLES[0].note ?? null
+  );
+  const [steps, setSteps] = useState<StepConfig[]>(initialPresets[0].steps);
+  const [history, setHistory] = useState<StepConfig[][]>([]);
   const [inputText, setInputText] = useState<string>(
-    STATIC_PRESETS[0].samples[0].input_text
+    DEFAULT_SAMPLES[0].input_text
   );
-  const [result, setResult] = useState<PipelineRunResponse | null>(
-    STATIC_PRECOMPUTED_RESPONSE
+  const [result, setResult] = useState<PipelineRunResponse | null>(() =>
+    computeStaticFallback(DEFAULT_SAMPLES[0].input_text, initialPresets[0].steps)
   );
   const [activeTab, setActiveTab] = useState<"trace" | "diff">("trace");
   const [isRunning, setIsRunning] = useState(false);
+  const [autoRun, setAutoRun] = useState(true);
   const [showColdStartHint, setShowColdStartHint] = useState(false);
-  const [orderDirty, setOrderDirty] = useState(false);
+  const [showThaiNotice, setShowThaiNotice] = useState(true);
+  const [swapPulseTick, setSwapPulseTick] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const hasMountedRef = useRef(false);
+  const runTimestampsRef = useRef<number[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     setApiStatus("Warming up...");
+    const coldTimer = setTimeout(() => {
+      if (!cancelled) setShowColdStartHint(true);
+    }, 2000);
 
     async function loadInitial() {
       try {
@@ -68,6 +260,22 @@ export default function PlaygroundPage() {
 
         if (!cancelled && healthRes.ok) {
           setApiStatus("Live API");
+          try {
+            const runRes = await fetch("/api/v1/pipeline/run", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                input_text: DEFAULT_SAMPLES[0].input_text,
+                steps: initialPresets[0].steps,
+              }),
+            });
+            if (!cancelled && runRes.ok) {
+              const liveData: PipelineRunResponse = await runRes.json();
+              setResult(liveData);
+            }
+          } catch {
+            // Keep initial fallback result if live initial run fails
+          }
         } else if (!cancelled) {
           setApiStatus("Static Preview");
         }
@@ -79,12 +287,17 @@ export default function PlaygroundPage() {
         if (!cancelled && presetsRes.ok) {
           const loadedPresets: PresetInfo[] = await presetsRes.json();
           if (loadedPresets.length > 0) {
-            setPresets(loadedPresets);
+            setPresets(augmentPresets(loadedPresets));
           }
         }
       } catch {
         if (!cancelled) {
           setApiStatus("Static Preview");
+        }
+      } finally {
+        clearTimeout(coldTimer);
+        if (!cancelled) {
+          setShowColdStartHint(false);
         }
       }
     }
@@ -92,8 +305,9 @@ export default function PlaygroundPage() {
     loadInitial();
     return () => {
       cancelled = true;
+      clearTimeout(coldTimer);
     };
-  }, []);
+  }, [initialPresets]);
 
   const currentPreset = useMemo(
     () => presets.find((p) => p.preset_id === selectedPresetId) ?? presets[0],
@@ -105,25 +319,48 @@ export default function PlaygroundPage() {
     [nodes]
   );
 
-  const activeStages = useMemo(() => {
-    const stages = new Set<RagStage>();
-    for (const s of steps) {
-      if (!s.enabled) continue;
-      const meta = nodeMap.get(s.node);
-      if (meta) stages.add(meta.rag_stage);
-    }
-    return stages;
-  }, [steps, nodeMap]);
+  const orderDirty = useMemo(() => {
+    const preset = currentPreset ?? STATIC_PRESETS[0];
+    const defaultOrder = preset.steps.map((s) => s.node).join("|");
+    const currentOrder = steps.map((s) => s.node).join("|");
+    return currentOrder !== defaultOrder;
+  }, [currentPreset, steps]);
 
-  const handleSelectPreset = (preset: PresetInfo) => {
-    setSelectedPresetId(preset.preset_id);
+  const updateStepsWithHistory = (updater: (prev: StepConfig[]) => StepConfig[]) => {
+    setSteps((prev) => {
+      setHistory((h) => [...h.slice(-19), prev]);
+      return updater(prev);
+    });
+  };
+
+  const handleUndo = () => {
+    if (history.length === 0) return;
+    const previous = history[history.length - 1];
+    setHistory((h) => h.slice(0, -1));
+    setSteps(previous);
+  };
+
+  const handleReset = () => {
+    const preset = currentPreset ?? STATIC_PRESETS[0];
+    setHistory((h) => [...h.slice(-19), steps]);
     setSteps(preset.steps.map((s) => ({ ...s, config: { ...s.config } })));
     if (preset.samples.length > 0) {
       setSelectedSampleKind(preset.samples[0].kind);
       setInputText(preset.samples[0].input_text);
       setSampleNote(preset.samples[0].note ?? null);
     }
-    setOrderDirty(true);
+    setErrorMsg(null);
+  };
+
+  const handleSelectPreset = (preset: PresetInfo) => {
+    setSelectedPresetId(preset.preset_id);
+    setSteps(preset.steps.map((s) => ({ ...s, config: { ...s.config } })));
+    setHistory([]);
+    if (preset.samples.length > 0) {
+      setSelectedSampleKind(preset.samples[0].kind);
+      setInputText(preset.samples[0].input_text);
+      setSampleNote(preset.samples[0].note ?? null);
+    }
     setErrorMsg(null);
   };
 
@@ -131,51 +368,61 @@ export default function PlaygroundPage() {
     setSelectedSampleKind(sample.kind);
     setInputText(sample.input_text);
     setSampleNote(sample.note ?? null);
-    setOrderDirty(true);
     setErrorMsg(null);
   };
 
   const toggleStep = (index: number) => {
-    setSteps((prev) =>
+    updateStepsWithHistory((prev) =>
       prev.map((s, i) => (i === index ? { ...s, enabled: !s.enabled } : s))
     );
-    setOrderDirty(true);
   };
 
-  const handleToggleStageFromMap = (stage: RagStage) => {
-    const stageNodes = nodes
-      .filter((n) => n.rag_stage === stage && n.status === "ready")
-      .map((n) => n.node_id);
-    if (stageNodes.length === 0) return;
+  const handleToggleNodeById = (nodeId: string) => {
+    updateStepsWithHistory((prev) =>
+      prev.map((s) => (s.node === nodeId ? { ...s, enabled: !s.enabled } : s))
+    );
+  };
 
-    setSteps((prev) => {
-      const hasAny = prev.some((s) => stageNodes.includes(s.node));
-      if (!hasAny) {
-        return [
-          ...prev,
-          ...stageNodes.map((id) => ({ node: id, enabled: true, config: {} })),
-        ];
-      }
-      const allEnabled = prev
-        .filter((s) => stageNodes.includes(s.node))
-        .every((s) => s.enabled);
-      return prev.map((s) =>
-        stageNodes.includes(s.node) ? { ...s, enabled: !allEnabled } : s
-      );
+  const handleRemoveNodeById = (nodeId: string) => {
+    updateStepsWithHistory((prev) => prev.filter((s) => s.node !== nodeId));
+  };
+
+  const handleAddNodeById = (nodeId: string) => {
+    updateStepsWithHistory((prev) => {
+      if (prev.some((s) => s.node === nodeId)) return prev;
+      return [...prev, { node: nodeId, enabled: true, config: {} }];
     });
-    setOrderDirty(true);
+  };
+
+  const handleReorderNodes = (orderedNodeIds: string[]) => {
+    updateStepsWithHistory((prev) => {
+      const byId = new Map(prev.map((s) => [s.node, s]));
+      const next: StepConfig[] = [];
+      for (const id of orderedNodeIds) {
+        const existing = byId.get(id);
+        if (existing) {
+          next.push(existing);
+          byId.delete(id);
+        } else {
+          next.push({ node: id, enabled: true, config: {} });
+        }
+      }
+      for (const leftover of byId.values()) {
+        next.push(leftover);
+      }
+      return next;
+    });
   };
 
   const moveStep = (index: number, direction: -1 | 1) => {
     const target = index + direction;
     if (target < 0 || target >= steps.length) return;
-    setSteps((prev) => {
+    updateStepsWithHistory((prev) => {
       const next = [...prev];
       const [item] = next.splice(index, 1);
       next.splice(target, 0, item);
       return next;
     });
-    setOrderDirty(true);
   };
 
   const canSwapPiiAddress = useMemo(() => {
@@ -185,7 +432,7 @@ export default function PlaygroundPage() {
   }, [steps]);
 
   const handleSwapPiiAddress = () => {
-    setSteps((prev) => {
+    updateStepsWithHistory((prev) => {
       const piiIdx = prev.findIndex((s) => s.node === "ducker_pii");
       const addrIdx = prev.findIndex((s) => s.node === "ducker_address");
       if (piiIdx === -1 || addrIdx === -1) return prev;
@@ -195,10 +442,25 @@ export default function PlaygroundPage() {
       next[addrIdx] = temp;
       return next;
     });
-    setOrderDirty(true);
+    setSwapPulseTick((t) => t + 1);
   };
 
-  const handleRun = async () => {
+  const handleRun = useCallback(async () => {
+    const now = Date.now();
+    runTimestampsRef.current = runTimestampsRef.current.filter(
+      (t) => now - t < 2000
+    );
+    runTimestampsRef.current.push(now);
+    if (runTimestampsRef.current.length >= 3) {
+      setErrorMsg("ส่งถี่เกินไป ลองใหม่ในอีกสักครู่");
+      return;
+    }
+
+    if (steps.length === 0) {
+      setResult(computeStaticFallback(inputText, steps));
+      return;
+    }
+
     setIsRunning(true);
     setErrorMsg(null);
     setShowColdStartHint(false);
@@ -215,333 +477,259 @@ export default function PlaygroundPage() {
       });
 
       const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data.detail || `Error ${res.status}`);
+      if (res.status === 429) {
+        setErrorMsg("ส่งถี่เกินไป ลองใหม่ในอีกสักครู่");
+      } else if (res.status >= 400 && res.status < 500) {
+        setErrorMsg(data?.detail || `Error ${res.status}`);
+      } else if (!res.ok) {
+        setResult(computeStaticFallback(inputText, steps));
+        setApiStatus("Static Preview");
       } else {
         setResult(data);
-        setOrderDirty(false);
         setApiStatus("Live API");
       }
     } catch {
-      setErrorMsg("ไม่สามารถเชื่อมต่อ Backend ได้ (กำลังแสดงผล Static Preview)");
+      setResult(computeStaticFallback(inputText, steps));
       setApiStatus("Static Preview");
     } finally {
       clearTimeout(timer);
       setIsRunning(false);
       setShowColdStartHint(false);
     }
-  };
+  }, [inputText, steps]);
 
-  const statusBadgeClass =
-    apiStatus === "Live API"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-      : apiStatus === "Warming up..."
-        ? "border-amber-200 bg-amber-50 text-amber-700"
-        : "border-gray-200 bg-gray-100 text-gray-600";
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    if (!autoRun) return;
+    if (!inputText.trim() || inputText.length > 3000) return;
+    const timer = setTimeout(() => {
+      void handleRun();
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [autoRun, handleRun, inputText]);
 
   return (
-    <main className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-600 text-white shadow-sm shadow-purple-600/20">
-            <svg
-              aria-hidden="true"
-              className="h-5 w-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.75}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M12 3v3m0 12v3M3 12h3m12 0h3M6.34 6.34l2.12 2.12m7.08 7.08 2.12 2.12m0-11.32-2.12 2.12m-7.08 7.08-2.12 2.12"
-              />
-            </svg>
-          </div>
-          <div>
-            <h1 className="text-lg font-bold tracking-tight text-gray-900 sm:text-xl">
-              DuckerFlow <span className="text-purple-600">Studio</span>
-            </h1>
-            <p className="text-xs text-gray-500">
-              Modular Thai NLP &amp; PDPA-Safe RAG Data Preparation
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="rounded-full border border-purple-200 bg-purple-50 px-2.5 py-1 text-[11px] font-medium text-purple-700">
-            ข้อมูลสมมติ
-          </span>
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${statusBadgeClass}`}
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                apiStatus === "Live API"
-                  ? "bg-emerald-500"
-                  : apiStatus === "Warming up..."
-                    ? "bg-amber-500"
-                    : "bg-gray-400"
-              }`}
-            />
-            {apiStatus}
-          </span>
-        </div>
-      </header>
-
-      {/* Zone 1: Lego-style Modular RAG Rail */}
-      <RagMap
-        nodes={nodes}
-        activeStages={activeStages}
-        onToggleStage={handleToggleStageFromMap}
+    <main className="mx-auto max-w-[1380px] space-y-6 px-4 pt-6 pb-44 sm:px-6 md:pb-6">
+      <Navbar
+        viewMode={viewMode}
+        onChangeViewMode={setViewMode}
+        apiStatus={apiStatus}
       />
 
-      {/* Zone 2: Playground */}
-      <section className="grid gap-5 lg:grid-cols-12">
-        {/* Left: Module Stack & Input */}
-        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-5">
-          <div>
-            <div className="mb-2 text-xs font-semibold text-gray-700">
-              1. Preset &amp; Sample
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {presets.map((preset) => {
-                const isSelected = preset.preset_id === selectedPresetId;
-                const isReady = preset.status === "ready";
-                return (
-                  <button
-                    key={preset.preset_id}
-                    type="button"
-                    disabled={!isReady}
-                    onClick={() => handleSelectPreset(preset)}
-                    className={`rounded-lg border px-2.5 py-1.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-600 ${
-                      isSelected
-                        ? "cursor-pointer border-purple-600 bg-purple-600 font-semibold text-white shadow-sm shadow-purple-600/20"
-                        : isReady
-                          ? "cursor-pointer border-gray-200 bg-white text-gray-700 hover:border-purple-300 hover:bg-purple-50"
-                          : "cursor-not-allowed border-dashed border-gray-200 bg-gray-50 text-gray-400"
-                    }`}
+      {/* Zone 1: Interactive LEGO Pipeline Baseplate */}
+      <RagMap
+        nodes={nodes}
+        steps={steps}
+        viewMode={viewMode}
+        inputText={inputText}
+        isRunning={isRunning}
+        orderDirty={orderDirty}
+        canUndo={history.length > 0}
+        autoRun={autoRun}
+        onToggleAutoRun={() => setAutoRun((v) => !v)}
+        onUndo={handleUndo}
+        onReset={handleReset}
+        onToggleNode={handleToggleNodeById}
+        onRemoveNode={handleRemoveNodeById}
+        onAddNode={handleAddNodeById}
+        onReorderNodes={handleReorderNodes}
+        swapPulseTick={swapPulseTick}
+      />
+
+      {/* ZONE 2 (QUIET, FLAT): Left 40% / Right 60%, Thin Dividers, One Banner at a Time */}
+      <section
+        aria-label="Zone 2: Workbench & Inspector"
+        className="border-t border-b border-[#E7E5EF] py-6"
+      >
+        {/* Single Active Banner Slot (Cold Start OR Thai Language Notice — never both) */}
+        {(showColdStartHint || showThaiNotice) && (
+          <div className="mb-4">
+            {showColdStartHint ? (
+              <div className="flex items-center justify-between gap-2 rounded border border-[#F59E0B] bg-[#FFFBEB] px-3 py-1.5 text-[#92400E]">
+                <div className="flex items-center gap-1.5">
+                  <svg
+                    className="h-[15px] w-[15px] shrink-0"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
                   >
-                    {preset.title}
-                    {!isReady && " (Soon)"}
-                  </button>
-                );
-              })}
-            </div>
-
-            {currentPreset?.samples?.length > 0 && (
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {currentPreset.samples.map((sample) => {
-                  const active = sample.kind === selectedSampleKind;
-                  return (
-                    <button
-                      key={sample.kind}
-                      type="button"
-                      onClick={() => handleSelectSample(sample)}
-                      className={`cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors ${
-                        active
-                          ? "border-purple-300 bg-purple-100/80 font-medium text-purple-800"
-                          : "border-gray-200 bg-gray-50 text-gray-500 hover:text-gray-800"
-                      }`}
-                    >
-                      {sample.kind}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {sampleNote && (
-              <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800">
-                {sampleNote}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-gray-700">
-                2. Module Stack (ต่อ/ถอด/สลับลำดับ)
-              </span>
-              {canSwapPiiAddress && (
+                    <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z" />
+                  </svg>
+                  <span className="text-[12px] leading-[18px]">
+                    เซิร์ฟเวอร์กำลังตื่น อาจใช้เวลาสักครู่
+                  </span>
+                </div>
                 <button
                   type="button"
-                  onClick={handleSwapPiiAddress}
-                  className="cursor-pointer rounded-md border border-purple-200 bg-purple-50 px-2 py-0.5 text-[11px] font-medium text-purple-700 transition-colors hover:bg-purple-100"
+                  onClick={() => setShowColdStartHint(false)}
+                  className="shrink-0 cursor-pointer text-[11px] font-medium underline"
                 >
-                  สลับ PII ↔ Address
+                  ปิด
                 </button>
-              )}
-            </div>
-
-            <div className="space-y-0">
-              {steps.map((step, idx) => {
-                const meta = nodeMap.get(step.node);
-                const isUnavailable = meta?.status === "unavailable";
-                return (
-                  <div key={`${step.node}-${idx}`}>
-                    {idx > 0 && (
-                      <div className="ml-5 h-2.5 w-0.5 bg-purple-200" aria-hidden="true" />
-                    )}
-                    <div
-                      className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs transition-colors ${
-                        step.enabled && !isUnavailable
-                          ? "border-purple-300 bg-purple-50/40"
-                          : "border-gray-200 bg-gray-50 opacity-70"
-                      }`}
-                    >
-                      <label className="flex cursor-pointer items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={step.enabled}
-                          onChange={() => toggleStep(idx)}
-                          className="h-3.5 w-3.5 cursor-pointer accent-purple-600"
-                        />
-                        <span className="font-mono font-semibold text-gray-900">
-                          {step.node}
-                        </span>
-                        {meta && (
-                          <span className="rounded border border-purple-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-purple-700">
-                            {meta.rag_stage}
-                          </span>
-                        )}
-                        {isUnavailable && (
-                          <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">
-                            Soon
-                          </span>
-                        )}
-                      </label>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          aria-label={`Move ${step.node} up`}
-                          onClick={() => moveStep(idx, -1)}
-                          disabled={idx === 0}
-                          className="cursor-pointer rounded-md border border-gray-200 bg-white p-1 text-gray-600 transition-colors hover:border-purple-300 disabled:cursor-not-allowed disabled:opacity-30"
-                        >
-                          <svg aria-hidden="true" className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="m18 15-6-6-6 6" />
-                          </svg>
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Move ${step.node} down`}
-                          onClick={() => moveStep(idx, 1)}
-                          disabled={idx === steps.length - 1}
-                          className="cursor-pointer rounded-md border border-gray-200 bg-white p-1 text-gray-600 transition-colors hover:border-purple-300 disabled:cursor-not-allowed disabled:opacity-30"
-                        >
-                          <svg aria-hidden="true" className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
-                          </svg>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            {orderDirty && (
-              <p className="mt-2 text-[11px] font-medium text-amber-700">
-                ลำดับหรือข้อความเปลี่ยนแล้ว กด <strong>Run Pipeline</strong> เพื่ออัปเดตผลลัพธ์
-              </p>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2 rounded border border-[#F59E0B] bg-[#FFFBEB] px-3 py-1.5 text-[#92400E]">
+                <div className="flex items-center gap-1.5">
+                  <svg
+                    className="h-[15px] w-[15px] shrink-0"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <path d="m12 3 9 16H3L12 3z" />
+                    <path d="M12 9v4M12 17h.01" />
+                  </svg>
+                  <span className="text-[12px] leading-[18px]">
+                    ระบบออกแบบสำหรับภาษาไทย ข้อความภาษาอื่นอาจให้ผลไม่แม่นยำ
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowThaiNotice(false)}
+                  className="shrink-0 cursor-pointer text-[11px] font-medium underline"
+                >
+                  ปิด
+                </button>
+              </div>
             )}
           </div>
+        )}
 
-          <div>
-            <div className="mb-1.5 flex items-center justify-between text-xs">
-              <label htmlFor="thai-input" className="font-semibold text-gray-700">
-                3. Input Text (Zero Data Retention)
-              </label>
-              <span
-                className={`font-mono text-[11px] tabular-nums ${
-                  inputText.length > 3000 ? "text-rose-600" : "text-gray-500"
-                }`}
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[2fr_3fr]">
+          <PipelineControls
+            viewMode={viewMode}
+            presets={presets}
+            selectedPresetId={selectedPresetId}
+            currentPreset={currentPreset}
+            selectedSampleKind={selectedSampleKind}
+            sampleNote={sampleNote}
+            steps={steps}
+            nodeMap={nodeMap}
+            canUndo={history.length > 0}
+            canSwapPiiAddress={canSwapPiiAddress}
+            orderDirty={orderDirty}
+            inputText={inputText}
+            isRunning={isRunning}
+            apiStatus={apiStatus}
+            showColdStartHint={showColdStartHint}
+            errorMsg={errorMsg}
+            onSelectPreset={handleSelectPreset}
+            onSelectSample={handleSelectSample}
+            onUndo={handleUndo}
+            onReset={handleReset}
+            onSwapPiiAddress={handleSwapPiiAddress}
+            onToggleStep={toggleStep}
+            onMoveStep={moveStep}
+            onChangeInputText={(text) => {
+              setInputText(text);
+            }}
+            onRun={handleRun}
+          />
+
+          {/* RIGHT 60% (Flat, quiet, exactly two tabs — full width on mobile) */}
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col justify-between gap-2 border-b border-[#E7E5EF] pb-2 sm:flex-row sm:items-center">
+              <div
+                role="tablist"
+                aria-label="ผลลัพธ์การประมวลผล"
+                className="grid w-full grid-cols-2 gap-2 sm:inline-flex sm:w-auto"
               >
-                {inputText.length.toLocaleString()} / 3,000
-              </span>
+                <button
+                  type="button"
+                  id="tab-trace-entities"
+                  role="tab"
+                  aria-selected={activeTab === "trace"}
+                  aria-controls="panel-trace-entities"
+                  onClick={() => setActiveTab("trace")}
+                  className={`cursor-pointer rounded-md px-3 py-1 text-center text-[11px] transition-colors sm:text-left ${
+                    activeTab === "trace"
+                      ? "bg-[#F3E8FF] font-semibold text-[#4C1D95]"
+                      : "text-[#6B6880] hover:text-[#1F1B2E]"
+                  }`}
+                >
+                  <span className="block">ผลการทำงาน</span>
+                  {viewMode === "dev" && (
+                    <span className="block font-mono text-[11px] text-[#6B6880]">
+                      Trace &amp; Entities
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  id="tab-diff"
+                  role="tab"
+                  aria-selected={activeTab === "diff"}
+                  aria-controls="panel-diff"
+                  onClick={() => setActiveTab("diff")}
+                  className={`cursor-pointer rounded-md px-3 py-1 text-center text-[11px] transition-colors sm:text-left ${
+                    activeTab === "diff"
+                      ? "bg-[#F3E8FF] font-semibold text-[#4C1D95]"
+                      : "text-[#6B6880] hover:text-[#1F1B2E]"
+                  }`}
+                >
+                  <span className="block">ก่อน / หลัง</span>
+                  {viewMode === "dev" && (
+                    <span className="block font-mono text-[11px] text-[#6B6880]">
+                      Diff
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end">
+                {apiStatus === "Static Preview" && (
+                  <span className="text-[11px] font-medium text-[#6B6880]">
+                    ผลคำนวณไว้ล่วงหน้า (Static Preview)
+                  </span>
+                )}
+                <span className="rounded border border-[#E7E5EF] bg-white px-2 py-0.5 font-mono text-[11px] text-[#1F1B2E] tabular-nums">
+                  Total: {(result?.total_latency_ms ?? 0).toFixed(1)} ms
+                </span>
+              </div>
             </div>
-            <textarea
-              id="thai-input"
-              value={inputText}
-              onChange={(e) => {
-                setInputText(e.target.value);
-                setOrderDirty(true);
-              }}
-              rows={4}
-              maxLength={3000}
-              placeholder="วางข้อความภาษาไทยเพื่อทดสอบ..."
-              className="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm leading-relaxed text-gray-900 placeholder:text-gray-400 focus:border-purple-600 focus:outline-none"
-            />
-            <p className="mt-1 text-[11px] text-gray-400">
-              ประมวลผลใน RAM แล้วทิ้งทันที กรุณาอย่ากรอกข้อมูลลับจริง
-            </p>
+
+            {activeTab === "trace" ? (
+              <div
+                role="tabpanel"
+                id="panel-trace-entities"
+                aria-labelledby="tab-trace-entities"
+              >
+                <TracePanel result={result} nodes={nodes} viewMode={viewMode} />
+              </div>
+            ) : (
+              <div
+                role="tabpanel"
+                id="panel-diff"
+                aria-labelledby="tab-diff"
+              >
+                <DiffViewer
+                  rawText={result?.raw_input_text ?? inputText}
+                  finalText={result?.final_text ?? inputText}
+                />
+              </div>
+            )}
           </div>
-
-          <button
-            type="button"
-            onClick={handleRun}
-            disabled={isRunning || inputText.length > 3000}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-purple-600/25 transition-all duration-150 hover:bg-purple-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-600 disabled:cursor-not-allowed disabled:bg-purple-300"
-          >
-            <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M8 5.14v14l11-7-11-7z" />
-            </svg>
-            {isRunning ? "กำลังประมวลผล..." : "Run Pipeline"}
-          </button>
-
-          {showColdStartHint && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              กำลังปลุกเซิร์ฟเวอร์ Cold Start (อาจใช้เวลา ~1 นาทีในครั้งแรก)...
-            </div>
-          )}
-
-          {errorMsg && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-              {errorMsg}
-            </div>
-          )}
-        </div>
-
-        {/* Right: Trace & Diff */}
-        <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-7">
-          <div className="mb-4 flex items-center gap-2 border-b border-gray-100 pb-3">
-            <button
-              type="button"
-              onClick={() => setActiveTab("trace")}
-              className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                activeTab === "trace"
-                  ? "bg-purple-600 text-white"
-                  : "text-gray-500 hover:bg-purple-50 hover:text-purple-700"
-              }`}
-            >
-              Trace &amp; Entities
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("diff")}
-              className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                activeTab === "diff"
-                  ? "bg-purple-600 text-white"
-                  : "text-gray-500 hover:bg-purple-50 hover:text-purple-700"
-              }`}
-            >
-              Diff (Before / After)
-            </button>
-          </div>
-
-          {activeTab === "trace" ? (
-            <TracePanel result={result} nodes={nodes} />
-          ) : (
-            <DiffViewer
-              rawText={result?.raw_input_text ?? inputText}
-              finalText={result?.final_text ?? inputText}
-            />
-          )}
         </div>
       </section>
 
       {/* Zone 3: Output & Export */}
-      <ExportSection result={result} inputText={inputText} steps={steps} />
+      <ExportSection
+        viewMode={viewMode}
+        onSwitchToDev={() => setViewMode("dev")}
+        result={result}
+        inputText={inputText}
+        steps={steps}
+      />
+
+      {/* Footer: All Modules Catalog (#all-modules) */}
+      <ModuleCatalog viewMode={viewMode} />
     </main>
   );
 }

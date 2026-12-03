@@ -1,122 +1,193 @@
 "use client";
 
-import type { NodeInfo, PipelineRunResponse } from "@/types/duckerflow";
+import type { NodeInfo, PipelineRunResponse, RagStage } from "@/types/duckerflow";
 
 interface TracePanelProps {
   result: PipelineRunResponse | null;
   nodes: NodeInfo[];
+  viewMode?: "simple" | "dev";
 }
 
-export default function TracePanel({ result, nodes }: TracePanelProps) {
+const THAI_NODE_NAMES: Record<string, string> = {
+  ducker_address: "แยกที่อยู่",
+  ducker_time: "แยกวันเวลา",
+  ducker_pii: "ปกปิดข้อมูลส่วนตัว",
+  ducker_chunk: "หั่นเอกสาร",
+  ducker_sku: "แยกรหัสสินค้า",
+  ducker_query: "แก้คำค้น",
+  ducker_ocr: "ซ่อมคำเพี้ยนจากสแกน",
+};
+
+const STAGE_STYLE: Record<
+  RagStage,
+  { bar: string; pill: string; text: string }
+> = {
+  ingest: {
+    bar: "bg-[#64748B]",
+    pill: "bg-[#F4F4F5] border-[#64748B]",
+    text: "text-[#1F1B2E]",
+  },
+  protect: {
+    bar: "bg-[#9333EA]",
+    pill: "bg-[#F3E8FF] border-[#E9D5FF]",
+    text: "text-[#4C1D95]",
+  },
+  structure: {
+    bar: "bg-[#0EA5E9]",
+    pill: "bg-[#E0F2FE] border-[#0EA5E9]",
+    text: "text-[#0369A1]",
+  },
+  chunk: {
+    bar: "bg-[#EC4899]",
+    pill: "bg-[#FCE7F3] border-[#EC4899]",
+    text: "text-[#BE185D]",
+  },
+  query: {
+    bar: "bg-[#6366F1]",
+    pill: "bg-[#EEF2FF] border-[#6366F1]",
+    text: "text-[#4338CA]",
+  },
+};
+
+export default function TracePanel({
+  result,
+  nodes,
+  viewMode = "dev",
+}: TracePanelProps) {
   if (!result) {
     return (
-      <div className="rounded-xl border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500">
-        กด <strong className="text-purple-700">Run Pipeline</strong> เพื่อดูผลลัพธ์และ Latency Trace
+      <div className="rounded border border-dashed border-[#E7E5EF] p-8 text-center text-[13px] text-[#6B6880]">
+        กด <strong className="text-[#4C1D95]">▶ รันท่อ / Run Pipeline</strong>{" "}
+        เพื่อดูผลลัพธ์
       </div>
     );
   }
 
   const nodeMap = new Map(nodes.map((n) => [n.node_id, n]));
-  const maxLatency = Math.max(...result.trace.map((t) => t.latency_ms), 1);
-  const addressEntries = Object.entries(result.extracted.address);
+  const traceSumMs = Math.max(
+    result.trace.reduce((acc, t) => acc + t.latency_ms, 0),
+    1
+  );
+
+  // Build cumulative start/end offsets for true waterfall
+  let cursorMs = 0;
+  const waterfallRows = result.trace.map((item) => {
+    const startMs = cursorMs;
+    cursorMs += item.latency_ms;
+    const startPct = Math.min(92, Math.round((startMs / traceSumMs) * 100));
+    const durPct = Math.max(8, Math.round((item.latency_ms / traceSumMs) * 100));
+    const stage = nodeMap.get(item.node)?.rag_stage ?? "protect";
+    return {
+      ...item,
+      startPct,
+      widthPct: Math.min(100 - startPct, durPct),
+      stage,
+    };
+  });
+
+  // Collect extracted entities as [TAG] + value pills with stage colors
+  const entityPills: Array<{ tag: string; value: string; stage: RagStage }> = [];
+  for (const piiItem of result.extracted.pii) {
+    const typeRaw = String(piiItem.type || "PII").toUpperCase();
+    const tag = typeRaw.startsWith("[") ? typeRaw : `[${typeRaw}]`;
+    const val = String(piiItem.span ?? "");
+    entityPills.push({ tag, value: val, stage: "protect" });
+  }
+  for (const [k, v] of Object.entries(result.extracted.address)) {
+    if (v) {
+      entityPills.push({ tag: "[ADDRESS]", value: `${k}: ${v}`, stage: "structure" });
+    }
+  }
+  for (const dt of result.extracted.datetime) {
+    const val = String(dt.iso_value ?? dt.iso ?? dt.text ?? JSON.stringify(dt));
+    entityPills.push({ tag: "[DATE]", value: val, stage: "structure" });
+  }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-200 bg-purple-50/70 px-3.5 py-2.5 text-xs">
-        <span className="font-mono text-gray-600">
-          request_id: <strong className="text-gray-900">{result.request_id}</strong>
-        </span>
-        <span className="font-mono font-semibold tabular-nums text-purple-700">
-          Total: {result.total_latency_ms.toFixed(2)} ms
-        </span>
-      </div>
+    <div className="flex flex-col gap-4">
+      {/* True Waterfall */}
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <h3 className="text-[14px] leading-5 font-semibold text-[#1F1B2E]">
+            เวลาประมวลผลต่อเนื่อง (Waterfall)
+          </h3>
+          {viewMode === "dev" && (
+            <span className="font-mono text-[11px] font-medium text-[#6B6880]">
+              Cumulative ms
+            </span>
+          )}
+        </div>
 
-      <div className="space-y-2">
-        {result.trace.map((item) => {
-          const meta = nodeMap.get(item.node);
-          const pct = Math.max(5, Math.min(100, (item.latency_ms / maxLatency) * 100));
-          const badgeColor =
-            item.status === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-              : item.status === "unavailable"
-                ? "border-amber-200 bg-amber-50 text-amber-700"
-                : "border-rose-200 bg-rose-50 text-rose-700";
-
-          return (
-            <div
-              key={`${item.step}-${item.node}`}
-              className="rounded-xl border border-gray-200 bg-white p-3 text-xs transition-colors hover:border-purple-200"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-gray-400">0{item.step}</span>
-                  <span className="font-mono font-semibold text-gray-900">
-                    {item.node}
+        <div className="flex flex-col gap-2">
+          {waterfallRows.map((row) => {
+            const cfg = STAGE_STYLE[row.stage] ?? STAGE_STYLE.protect;
+            const displayName = THAI_NODE_NAMES[row.node] ?? row.node;
+            return (
+              <div key={`${row.step}-${row.node}`} className="flex flex-col gap-0.5">
+                <div className="grid grid-cols-[140px_1fr_64px] items-center gap-2">
+                  <span className="thai-wrap text-[12px] leading-[18px] text-[#1F1B2E]">
+                    {displayName}
                   </span>
-                  {meta && (
-                    <span className="rounded-md border border-purple-200 bg-purple-50 px-1.5 py-0.5 text-[10px] font-medium text-purple-700">
-                      {meta.rag_stage}
-                    </span>
-                  )}
-                  <span className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${badgeColor}`}>
-                    {item.status}
+                  <div className="relative h-3 overflow-hidden rounded-full bg-[#F4F4F5]">
+                    <div
+                      className={`absolute top-0 h-full rounded-full transition-all duration-300 ${cfg.bar}`}
+                      style={{
+                        left: `${row.startPct}%`,
+                        width: `${row.widthPct}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="text-right font-mono text-[11px] font-medium text-[#6B6880] tabular-nums">
+                    {row.latency_ms.toFixed(1)} ms
                   </span>
                 </div>
-                <span className="font-mono font-medium tabular-nums text-gray-800">
-                  {item.latency_ms.toFixed(2)} ms
-                </span>
+                {viewMode === "dev" && (
+                  <div className="pl-[148px] font-mono text-[11px] text-[#6B6880]">
+                    status: {row.status} · fallback: {String(row.fallback_used)} ·
+                    error: {row.error ?? "null"}
+                  </div>
+                )}
               </div>
-
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 transition-all duration-300"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-
-              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-gray-400">
-                <span>rev: {meta?.version?.slice(0, 10) ?? "-"}</span>
-                {item.error && <span className="text-rose-600">{item.error}</span>}
-              </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
-      {/* Extracted Preview */}
-      <div className="space-y-2.5 rounded-xl border border-gray-200 bg-gray-50/70 p-3.5 text-xs">
+      {/* Entity Pills */}
+      <div className="flex flex-col gap-2 border-t border-[#E7E5EF] pt-3">
         <div className="flex items-center justify-between">
-          <span className="font-semibold text-gray-800">Extracted Data</span>
-          <span className="font-mono text-[11px] text-gray-500">
-            {result.extracted.pii.length} PII · {addressEntries.length} Address ·{" "}
-            {result.extracted.datetime.length} Time
+          <h3 className="text-[14px] leading-5 font-semibold text-[#1F1B2E]">
+            ข้อมูลที่สกัดได้
+          </h3>
+          <span className="font-mono text-[11px] font-medium text-[#4C1D95] tabular-nums">
+            {entityPills.length} entities
           </span>
         </div>
 
-        {addressEntries.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {addressEntries.map(([k, v]) => (
-              <span
-                key={k}
-                className="rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] text-gray-600"
-              >
-                <span className="text-gray-400">{k}:</span>{" "}
-                <span className="font-medium text-gray-900">{v}</span>
-              </span>
-            ))}
-          </div>
-        )}
-
-        {result.extracted.datetime.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {result.extracted.datetime.map((dt, i) => (
-              <span
-                key={i}
-                className="rounded-md border border-purple-200 bg-purple-100/80 px-2 py-1 font-mono text-[11px] font-medium text-purple-800"
-              >
-                {String(dt.iso_value ?? dt.iso ?? JSON.stringify(dt))}
-              </span>
-            ))}
+        {entityPills.length === 0 ? (
+          <p className="text-[12px] text-[#6B6880]">
+            ไม่พบข้อมูลที่สกัดได้สำหรับข้อความนี้
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {entityPills.map((ent, idx) => {
+              const cfg = STAGE_STYLE[ent.stage] ?? STAGE_STYLE.protect;
+              return (
+                <div
+                  key={`${ent.tag}-${idx}`}
+                  className={`inline-flex max-w-full flex-wrap items-center gap-1 rounded border px-2 py-1 ${cfg.pill}`}
+                >
+                  <span
+                    className={`font-mono text-[11px] font-semibold ${cfg.text}`}
+                  >
+                    {ent.tag}
+                  </span>
+                  <span className="text-[12px] text-[#1F1B2E]">
+                    {ent.value}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

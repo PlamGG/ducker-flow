@@ -3,9 +3,151 @@
 @theme inline {
   --font-sans: var(--font-sans-thai), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* Stitch DuckerFlow Design Tokens */
+  --color-bg-canvas: #FAFAFC;
+  --color-bg-card: #FFFFFF;
+  --color-text-primary: #1F1B2E;
+  --color-text-secondary: #6B6880;
+  --color-brand-primary: #9333EA;
+  --color-brand-hover: #7E22CE;
+  --color-brand-accent: #9333EA;
+  --color-brand-soft: #F3E8FF;
+  --color-border-subtle: #E7E5EF;
+  --color-border-purple: #E9D5FF;
 }
 
-.bg-dot-grid {
-  background-image: radial-gradient(#e5e7eb 1px, transparent 1px);
+.bg-dot-grid,
+.dot-grid-canvas {
+  background-color: #FAFAFC;
+  background-image: radial-gradient(#D4D0E2 1px, transparent 1px);
   background-size: 20px 20px;
+}
+
+/* Gray-lavender LEGO baseplate (#E4E0EE) with raised studs + hard bottom edge */
+.ducker-baseplate {
+  background-color: #E4E0EE;
+  background-image:
+    radial-gradient(circle at 12px 12px, #EFEBF7 0px, #EFEBF7 4.5px, #CFC8E0 5.5px, #BEB6D4 6.5px, transparent 7px);
+  background-size: 24px 24px;
+  border: 2px solid #C8C1DA;
+  box-shadow: 0 5px 0 #C8C1DA;
+}
+
+/* Hard-edged 3D LEGO bricks */
+.brick-3d-on {
+  background-color: #9333EA;
+  border: 2px solid #6B21A8;
+  box-shadow: 0 5px 0 #581C87;
+}
+.brick-3d-off {
+  background-color: #EDE9FE;
+  border: 2px solid #A78BFA;
+  box-shadow: 0 4px 0 #8B5CF6;
+}
+.brick-3d-soon {
+  background-color: rgba(255, 255, 255, 0.82);
+  border: 2px dashed #9CA3AF;
+  box-shadow: 0 3px 0 #CBD5E1;
+}
+.brick-3d-dragging {
+  transform: rotate(-2deg) translateY(-4px);
+  border: 2px solid #6B21A8;
+  box-shadow: 0 8px 0 #4C1D95;
+}
+
+.slot-snap-guide {
+  border: 2px dashed #9333EA !important;
+  background-color: rgba(243, 232, 255, 0.9) !important;
+}
+.slot-tap-glow {
+  border: 2px solid #9333EA !important;
+  background-color: rgba(243, 232, 255, 0.85) !important;
+  box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.25);
+}
+
+@keyframes seatShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+.slot-invalid-shake {
+  animation: seatShake 0.28s ease-in-out 2;
+  border: 2px solid #DC2626 !important;
+  background-color: #FEF2F2 !important;
+}
+
+@keyframes brickPulseRing {
+  0%, 100% { box-shadow: 0 5px 0 #581C87, 0 0 0 0 rgba(147, 51, 234, 0.55); }
+  50% { box-shadow: 0 5px 0 #581C87, 0 0 0 6px rgba(147, 51, 234, 0.15); }
+}
+.brick-running-active {
+  animation: brickPulseRing 0.9s ease-in-out infinite;
+  border-color: #FFFFFF !important;
+}
+
+.brick-state-amber {
+  border: 2px solid #F59E0B !important;
+  box-shadow: 0 4px 0 #B45309 !important;
+}
+.brick-state-error {
+  border: 2px solid #DC2626 !important;
+  box-shadow: 0 4px 0 #991B1B !important;
+}
+
+@keyframes gentleTrayPulse {
+  0%, 100% { box-shadow: 0 4px 0 #8B5CF6, 0 0 0 0 rgba(147, 51, 234, 0.35); }
+  50% { box-shadow: 0 4px 0 #8B5CF6, 0 0 0 5px rgba(147, 51, 234, 0.12); }
+}
+.gentle-tray-pulse {
+  animation: gentleTrayPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes slipTravel {
+  0% { transform: translateX(0); opacity: 0.95; }
+  50% { transform: translateX(8px); opacity: 1; }
+  100% { transform: translateX(0); opacity: 0.95; }
+}
+.slip-traveling {
+  animation: slipTravel 0.9s ease-in-out infinite;
+  border-color: #9333EA !important;
+}
+
+.terminal-endcap {
+  border-right-width: 4px !important;
+  border-top-right-radius: 14px;
+  border-bottom-right-radius: 14px;
+}
+.stud-dot-purple {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background-color: #A855F7;
+  border: 1px solid #6B21A8;
+  box-shadow: 0 2px 0 #581C87;
+}
+.stud-dot-pale {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background-color: #DDD6FE;
+  border: 1px solid #8B5CF6;
+  box-shadow: 0 2px 0 #7C3AED;
+}
+.stud-footprint {
+  background-image: radial-gradient(circle, #C4BBD9 3.5px, transparent 4px);
+  background-size: 16px 16px;
+}
+.mini-brick-card {
+  box-shadow: 0 3px 0 #E7E5EF;
+}
+.font-mono-thai {
+  font-family: var(--font-mono), var(--font-sans-thai), monospace;
+}
+.thai-wrap {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+[hidden] {
+  display: none !important;
 }
