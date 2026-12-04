@@ -116,18 +116,26 @@ export default function ModuleCatalog({ viewMode, nodes }: ModuleCatalogProps) {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1">
-                  <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-medium text-[#134E4A]">
-                    พัฒนาเสร็จแล้ว
-                  </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                      isReady
-                        ? "bg-[#F3E8FF] text-[#4C1D95]"
-                        : "bg-[#F4F4F5] text-[#1F1B2E]"
-                    }`}
-                  >
-                    {isReady ? "เล่นได้ในเดโม" : "เร็ว ๆ นี้ในเดโม"}
-                  </span>
+                  {mod.released ? (
+                    <>
+                      <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-medium text-[#134E4A]">
+                        พัฒนาเสร็จแล้ว
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                          isReady
+                            ? "bg-[#F3E8FF] text-[#4C1D95]"
+                            : "bg-[#F4F4F5] text-[#1F1B2E]"
+                        }`}
+                      >
+                        {isReady ? "เล่นได้ในเดโม" : "เร็ว ๆ นี้ในเดโม"}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="rounded-full bg-[#F4F4F5] px-2 py-0.5 text-[11px] font-medium text-[#6B6880]">
+                      เร็ว ๆ นี้
+                    </span>
+                  )}
                   {viewMode === "dev" && (
                     <span className="ml-auto font-mono text-[11px] text-[#6B6880]">
                       {mod.metric}
@@ -135,14 +143,16 @@ export default function ModuleCatalog({ viewMode, nodes }: ModuleCatalogProps) {
                   )}
                 </div>
 
-                <div className="mt-auto flex flex-wrap items-center gap-1 border-t border-[#E7E5EF] pt-1">
-                  <span className="mr-1 text-[11px] font-medium text-[#6B6880]">
-                    อ่านต่อ:
-                  </span>
-                  {renderLinkChip("GitHub", mod.links.github)}
-                  {renderLinkChip("Hugging Face", mod.links.huggingface)}
-                  {renderLinkChip("Dataset", mod.links.dataset)}
-                </div>
+                {mod.released && (
+                  <div className="mt-auto flex flex-wrap items-center gap-1 border-t border-[#E7E5EF] pt-1">
+                    <span className="mr-1 text-[11px] font-medium text-[#6B6880]">
+                      อ่านต่อ:
+                    </span>
+                    {renderLinkChip("GitHub", mod.links.github)}
+                    {renderLinkChip("Hugging Face", mod.links.huggingface)}
+                    {renderLinkChip("Dataset", mod.links.dataset)}
+                  </div>
+                )}
               </div>
             </article>
           );

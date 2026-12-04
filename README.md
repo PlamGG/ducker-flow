@@ -2,35 +2,32 @@
 
 [![DuckerFlow CI](https://github.com/PlamGG/ducker-flow/actions/workflows/ci.yml/badge.svg)](https://github.com/PlamGG/ducker-flow/actions/workflows/ci.yml)
 
-**DuckerFlow** is a modular Thai NLP **data preparation and PDPA guardrail layer** before RAG. It takes raw Thai text (up to 3,000 characters per request), runs configurable pipeline nodes (structure extraction, temporal normalization, PII masking), and returns standardized JSON and clean text ready for Embedding / Vector DB ingestion. It is **not** an end-to-end RAG system and does **not** host an OCR engine, Embedding model, Vector DB, or LLM.
+**DuckerFlow** is the central **Hub and Data Preparation Layer** for modular Thai NLP before RAG. It connects independent Thai NLP engines into one unified pipeline (up to `3,000` characters per request) returning standardized JSON and clean text ready for Embedding / Vector DB ingestion. It is **not** an end-to-end RAG system and does **not** host an OCR engine, Embedding model, Vector DB, or LLM.
 
-* **Live Demo (Vercel):** https://ducker-flow.vercel.app/
+* **Live Studio (Web UI):** https://ducker-flow.vercel.app/
 * **Backend API (Status & Swagger UI):** https://ducker-flow-api.vercel.app/ ([`/docs`](https://ducker-flow-api.vercel.app/docs) · [`/v1/health`](https://ducker-flow-api.vercel.app/v1/health))
-* **Repository:** https://github.com/PlamGG/ducker-flow
+* **Hub Repository:** https://github.com/PlamGG/ducker-flow
 
 ---
 
-## Quick Example
+## DuckerFlow Ecosystem Hub
 
-```python
-import requests
+All 7 Thai NLP modules in the DuckerFlow pipeline, ordered from document ingestion to query preparation. Links are published only for released projects.
 
-res = requests.post(
-    "https://ducker-flow-api.vercel.app/v1/pipeline/run",
-    json={
-        "input_text": "ติดต่อ คุณสมมติ ใจดี โทร 080-000-0001 นัดรับพรุ่งนี้ 10 โมง",
-        "steps": [
-            {"node": "ducker_address", "enabled": True, "config": {}},
-            {"node": "ducker_time", "enabled": True, "config": {"reference_time": "2026-12-02T10:00:00+07:00"}},
-            {"node": "ducker_pii", "enabled": True, "config": {"mask_mode": "tag"}},
-        ],
-    },
-    timeout=15,
-).json()
+| Stage | Project & Node ID | What It Does | Demo Status | Repo | Model (HF) | Dataset (HF) |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: |
+| `ingest` | **Thai-OCR-Error-Restorer**<br/>`ducker_ocr` | Restores Thai OCR errors (Rule-based `<0.1ms` + ByT5 INT8) with Hard Token Masking for `100%` numeric safety | ⏳ Coming soon | Coming soon | Coming soon | Coming soon |
+| `protect` | **DuckerPII-Thai-Base**<br/>`ducker_pii` | Masks Thai PII (`NAME`, `PHONE`, `EMAIL`, `ADDRESS`, `THAI_ID`) using ONNX INT8 (`100.68 MB`) | 🟢 Live in Demo | [Hub](https://github.com/PlamGG/ducker-flow) | [Model](https://huggingface.co/DuckerMaster/DuckerPII-Thai-Base) | — |
+| `structure` | **Thai-Address-Component-Parser**<br/>`ducker_address` | 5-stage Thai address parser (Regex + GeoThai Trie + CRF) into house no., subdistrict, district, province, postcode | 🟢 Live in Demo | [GitHub](https://github.com/PlamGG/Thai-Address-Component-Parser) | [Model](https://huggingface.co/DuckerMaster/DuckerAddress-Parse-Thai-Base) | [Dataset](https://huggingface.co/datasets/DuckerMaster/Thai-Unstructured-Address-Parsing) |
+| `structure` | **Thai-Temporal-Normalizer**<br/>`ducker_time` | Rule-based normalizer for colloquial Thai dates/times (6-hour clock, BE years, relative days) to ISO-8601 | 🟢 Live in Demo | [GitHub](https://github.com/PlamGG/Thai-Temporal-Normalizer) | [Model](https://huggingface.co/DuckerMaster/DuckerTime-Normalize-Thai) | [Dataset](https://huggingface.co/datasets/DuckerMaster/Thai-Natural-DateTime-Dataset) |
+| `structure` | **Thai-Ecommerce-SKU-Parser**<br/>`ducker_sku` | Extracts 7 Thai product attributes and normalizes composite units (`Regex` + `WangchanBERTa INT8`) | ⏳ Coming soon | Coming soon | Coming soon | Coming soon |
+| `chunk` | **Thai-RAG-Clause-Chunker**<br/>`ducker_chunk` | CPU-only Thai RAG chunker (`no LLM/GPU`): repairs PDF noise, preserves Markdown tables, outputs `page_range` | ⏳ Coming soon | Coming soon | — | — |
+| `query` | **Thai-Query-Autocomplete-Engine**<br/>`ducker_query` | Autocomplete, Kasemanee keyboard-layout fix, spelling correction & RAG query rewriting (`Trie <10ms` + GGUF) | ⏳ Coming soon | Coming soon | Coming soon | Coming soon |
 
-print(res["final_text"])
-# ติดต่อ [NAME] โทร [PHONE] นัดรับพรุ่งนี้ 10 โมง
-```
+### Which Module Should I Use?
+* **Need PDPA compliance before storing/embedding?** → `ducker_pii`
+* **Need structured Thai address fields (`subdistrict`, `district`, `province`, `postcode`)?** → `ducker_address` (run **before** `ducker_pii` so `[ADDRESS]` masking does not hide fields)
+* **Need Thai natural dates/times normalized to `ISO-8601`?** → `ducker_time`
 
 ---
 
@@ -57,17 +54,27 @@ flowchart LR
 
 ---
 
-## Modules & Registry
+## Quick Example
 
-| Node ID | `rag_stage` | Model / Engine | Pinned Version | Status |
-| :--- | :--- | :--- | :--- | :---: |
-| `ducker_pii` | `protect` | [`DuckerMaster/DuckerPII-Thai-Base`](https://huggingface.co/DuckerMaster/DuckerPII-Thai-Base) (`onnx/model_int8.onnx`, 100.68 MB) | `fccf4757e95b7b08fa874c29d30f7ce482a2a8ba` | 🟢 Ready |
-| `ducker_time` | `structure` | Rule-based Compositional Grammar (`model: none`) | `2d3fb43` | 🟢 Ready |
-| `ducker_address` | `structure` | CRF + GeoThai (`pycrfsuite`, 0.52 MB) | `305d0d3` | 🟢 Ready |
-| `ducker_chunk` | `chunk` | Rule-based Clause Chunker (`model: none`) | `pending-step6` | ⏳ Coming soon |
-| `ducker_sku` | `structure` | `DuckerMaster/DuckerSKU-Parse-Thai-Base` | `pending` | ⏳ Coming soon |
-| `ducker_query` | `query` | Trie + `DuckerMaster/DuckerQuery-0.5B-Thai` | `pending` | ⏳ Coming soon |
-| `ducker_ocr` | `ingest` | `DuckerMaster/DuckerOCR-Restore-Thai-Base` | `pending` | ⏳ Coming soon |
+```python
+import requests
+
+res = requests.post(
+    "https://ducker-flow-api.vercel.app/v1/pipeline/run",
+    json={
+        "input_text": "ติดต่อ คุณสมมติ ใจดี โทร 080-000-0001 นัดรับพรุ่งนี้ 10 โมง",
+        "steps": [
+            {"node": "ducker_address", "enabled": True, "config": {}},
+            {"node": "ducker_time", "enabled": True, "config": {"reference_time": "2026-12-02T10:00:00+07:00"}},
+            {"node": "ducker_pii", "enabled": True, "config": {"mask_mode": "tag"}},
+        ],
+    },
+    timeout=15,
+).json()
+
+print(res["final_text"])
+# ติดต่อ [NAME] โทร [PHONE] นัดรับพรุ่งนี้ 10 โมง
+```
 
 ---
 

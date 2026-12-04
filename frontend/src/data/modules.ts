@@ -12,6 +12,7 @@ export interface ModuleMetadata {
   stage: RagStage;
   seatType: SeatType;
   defaultSlot: number;
+  released: boolean;
   thName: string;
   brand: string;
   projectName: string;
@@ -31,6 +32,7 @@ export const MODULES_METADATA: ModuleMetadata[] = [
     stage: "ingest",
     seatType: "head",
     defaultSlot: 0,
+    released: false,
     thName: "ซ่อมคำเพี้ยนจากสแกน",
     brand: "DuckerOCR",
     projectName: "Thai-OCR-Error-Restorer",
@@ -53,6 +55,7 @@ export const MODULES_METADATA: ModuleMetadata[] = [
     stage: "protect",
     seatType: "middle",
     defaultSlot: 0,
+    released: true,
     thName: "ปกปิดข้อมูลส่วนตัว",
     brand: "DuckerPII",
     projectName: "DuckerPII-Thai-Base",
@@ -73,6 +76,7 @@ export const MODULES_METADATA: ModuleMetadata[] = [
     stage: "structure",
     seatType: "middle",
     defaultSlot: 0,
+    released: true,
     thName: "แยกที่อยู่",
     brand: "DuckerAddress",
     projectName: "Thai-Address-Component-Parser",
@@ -97,6 +101,7 @@ export const MODULES_METADATA: ModuleMetadata[] = [
     stage: "structure",
     seatType: "middle",
     defaultSlot: 1,
+    released: true,
     thName: "แยกวันเวลา",
     brand: "DuckerTime",
     projectName: "Thai-Temporal-Normalizer",
@@ -121,6 +126,7 @@ export const MODULES_METADATA: ModuleMetadata[] = [
     stage: "structure",
     seatType: "middle",
     defaultSlot: 2,
+    released: false,
     thName: "แยกรหัสสินค้า",
     brand: "DuckerSKU",
     projectName: "Thai-Ecommerce-SKU-Parser",
@@ -144,6 +150,7 @@ export const MODULES_METADATA: ModuleMetadata[] = [
     stage: "chunk",
     seatType: "terminal",
     defaultSlot: 0,
+    released: false,
     thName: "หั่นเอกสาร",
     brand: "DuckerChunk",
     projectName: "Thai-RAG-Clause-Chunker",
@@ -164,6 +171,7 @@ export const MODULES_METADATA: ModuleMetadata[] = [
     stage: "query",
     seatType: "side",
     defaultSlot: 0,
+    released: false,
     thName: "แก้คำค้น",
     brand: "DuckerQuery",
     projectName: "Thai-Query-Autocomplete-Engine",
