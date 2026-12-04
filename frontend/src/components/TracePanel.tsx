@@ -1,5 +1,7 @@
 "use client";
 
+import { getThaiNodeName } from "@/data/modules";
+import { STAGE_THEME } from "@/data/stages";
 import type { NodeInfo, PipelineRunResponse, RagStage } from "@/types/duckerflow";
 
 interface TracePanelProps {
@@ -7,47 +9,6 @@ interface TracePanelProps {
   nodes: NodeInfo[];
   viewMode?: "simple" | "dev";
 }
-
-const THAI_NODE_NAMES: Record<string, string> = {
-  ducker_address: "แยกที่อยู่",
-  ducker_time: "แยกวันเวลา",
-  ducker_pii: "ปกปิดข้อมูลส่วนตัว",
-  ducker_chunk: "หั่นเอกสาร",
-  ducker_sku: "แยกรหัสสินค้า",
-  ducker_query: "แก้คำค้น",
-  ducker_ocr: "ซ่อมคำเพี้ยนจากสแกน",
-};
-
-const STAGE_STYLE: Record<
-  RagStage,
-  { bar: string; pill: string; text: string }
-> = {
-  ingest: {
-    bar: "bg-[#64748B]",
-    pill: "bg-[#F4F4F5] border-[#64748B]",
-    text: "text-[#1F1B2E]",
-  },
-  protect: {
-    bar: "bg-[#9333EA]",
-    pill: "bg-[#F3E8FF] border-[#E9D5FF]",
-    text: "text-[#4C1D95]",
-  },
-  structure: {
-    bar: "bg-[#0EA5E9]",
-    pill: "bg-[#E0F2FE] border-[#0EA5E9]",
-    text: "text-[#0369A1]",
-  },
-  chunk: {
-    bar: "bg-[#EC4899]",
-    pill: "bg-[#FCE7F3] border-[#EC4899]",
-    text: "text-[#BE185D]",
-  },
-  query: {
-    bar: "bg-[#6366F1]",
-    pill: "bg-[#EEF2FF] border-[#6366F1]",
-    text: "text-[#4338CA]",
-  },
-};
 
 export default function TracePanel({
   result,
@@ -120,8 +81,8 @@ export default function TracePanel({
 
         <div className="flex flex-col gap-2">
           {waterfallRows.map((row) => {
-            const cfg = STAGE_STYLE[row.stage] ?? STAGE_STYLE.protect;
-            const displayName = THAI_NODE_NAMES[row.node] ?? row.node;
+            const cfg = STAGE_THEME[row.stage] ?? STAGE_THEME.protect;
+            const displayName = getThaiNodeName(row.node);
             return (
               <div key={`${row.step}-${row.node}`} className="flex flex-col gap-0.5">
                 <div className="grid grid-cols-[140px_1fr_64px] items-center gap-2">
@@ -171,7 +132,7 @@ export default function TracePanel({
         ) : (
           <div className="flex flex-wrap gap-2">
             {entityPills.map((ent, idx) => {
-              const cfg = STAGE_STYLE[ent.stage] ?? STAGE_STYLE.protect;
+              const cfg = STAGE_THEME[ent.stage] ?? STAGE_THEME.protect;
               return (
                 <div
                   key={`${ent.tag}-${idx}`}

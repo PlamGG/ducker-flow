@@ -5,7 +5,7 @@
 **DuckerFlow** is a modular Thai NLP **data preparation and PDPA guardrail layer** before RAG. It takes raw Thai text (up to 3,000 characters per request), runs configurable pipeline nodes (structure extraction, temporal normalization, PII masking), and returns standardized JSON and clean text ready for Embedding / Vector DB ingestion. It is **not** an end-to-end RAG system and does **not** host an OCR engine, Embedding model, Vector DB, or LLM.
 
 * **Live Demo (Vercel):** https://ducker-flow-86nxg6pak-plams-projects-1216646f.vercel.app/
-* **Backend API (FastAPI):** https://ducker-flow-api.vercel.app/v1/health
+* **Backend API (Status & Swagger UI):** https://ducker-flow-api.vercel.app/ ([`/docs`](https://ducker-flow-api.vercel.app/docs) · [`/v1/health`](https://ducker-flow-api.vercel.app/v1/health))
 * **Repository:** https://github.com/PlamGG/ducker-flow
 
 ---
@@ -129,7 +129,17 @@ collection.add(
 
 For **Qdrant**, see [Qdrant Python Quickstart](https://qdrant.tech/documentation/quickstart/).
 
-### 2. Self-Hosted (Docker Compose)
+### 2. Single-Node Direct Endpoint
+
+Run any individual node directly via `POST /v1/nodes/{node_id}/run` (or inspect all schemas interactively at [`/docs`](https://ducker-flow-api.vercel.app/docs)):
+
+```bash
+curl -X POST https://ducker-flow-api.vercel.app/v1/nodes/ducker_pii/run \
+  -H "Content-Type: application/json" \
+  -d '{"input_text":"ติดต่อ คุณสมมติ ใจดี โทร 080-000-0001","config":{}}'
+```
+
+### 3. Self-Hosted (Docker Compose)
 
 ```bash
 cp .env.example .env
@@ -138,7 +148,7 @@ docker compose up --build
 
 Backend health check: `http://localhost:7860/v1/health`
 
-### 3. Local Development
+### 4. Local Development
 
 ```bash
 # Backend

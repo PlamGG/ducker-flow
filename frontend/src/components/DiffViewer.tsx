@@ -1,5 +1,6 @@
 "use client";
 
+import { STAGE_THEME } from "@/data/stages";
 import type { RagStage } from "@/types/duckerflow";
 
 interface DiffViewerProps {
@@ -14,14 +15,6 @@ const TAG_STAGE_MAP: Record<string, RagStage> = {
   "[EMAIL]": "protect",
   "[ADDRESS]": "structure",
   "[DATE]": "structure",
-};
-
-const TAG_PILL_STYLE: Record<RagStage, string> = {
-  ingest: "bg-[#F4F4F5] border-[#64748B] text-[#1F1B2E]",
-  protect: "bg-[#F3E8FF] border-[#E9D5FF] text-[#4C1D95]",
-  structure: "bg-[#E0F2FE] border-[#0EA5E9] text-[#0369A1]",
-  chunk: "bg-[#FCE7F3] border-[#EC4899] text-[#BE185D]",
-  query: "bg-[#EEF2FF] border-[#6366F1] text-[#4338CA]",
 };
 
 export default function DiffViewer({ rawText, finalText }: DiffViewerProps) {
@@ -49,7 +42,7 @@ export default function DiffViewer({ rawText, finalText }: DiffViewerProps) {
               return (
                 <span
                   key={idx}
-                  className={`mx-0.5 inline-block rounded-sm border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${TAG_PILL_STYLE[stage]}`}
+                  className={`mx-0.5 inline-block rounded-sm border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${STAGE_THEME[stage].pill}`}
                 >
                   {part}
                 </span>

@@ -729,7 +729,7 @@ export default function PlaygroundPage() {
       />
 
       {/* Footer: All Modules Catalog (#all-modules) */}
-      <ModuleCatalog viewMode={viewMode} />
+      <ModuleCatalog viewMode={viewMode} nodes={nodes} />
     </main>
   );
 }

@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { getThaiNodeName } from "@/data/modules";
+import { STAGE_THEME } from "@/data/stages";
 import type {
   NodeInfo,
   PresetInfo,
   PresetSample,
-  RagStage,
   StepConfig,
 } from "@/types/duckerflow";
 
@@ -21,24 +22,6 @@ const SAMPLE_THAI_LABELS: Record<string, string> = {
   happy: "ปกติ",
   edge: "กรณีพิเศษ",
   "order-sensitive": "ลำดับมีผล",
-};
-
-const THAI_NODE_LABELS: Record<string, string> = {
-  ducker_address: "แยกที่อยู่",
-  ducker_time: "แยกวันเวลา",
-  ducker_pii: "ปกปิดข้อมูลส่วนตัว",
-  ducker_chunk: "หั่นเอกสาร",
-  ducker_sku: "แยกรหัสสินค้า",
-  ducker_query: "แก้คำค้น",
-  ducker_ocr: "ซ่อมคำเพี้ยนจากสแกน",
-};
-
-const STAGE_CHIP_STYLE: Record<RagStage, string> = {
-  ingest: "bg-[#F4F4F5] border-[#64748B] text-[#1F1B2E]",
-  protect: "bg-[#F3E8FF] border-[#E9D5FF] text-[#4C1D95]",
-  structure: "bg-[#E0F2FE] border-[#0EA5E9] text-[#0369A1]",
-  chunk: "bg-[#FCE7F3] border-[#EC4899] text-[#BE185D]",
-  query: "bg-[#EEF2FF] border-[#6366F1] text-[#4338CA]",
 };
 
 interface PipelineControlsProps {
@@ -225,13 +208,13 @@ export default function PipelineControls({
             activeSteps.map((step, i) => {
               const meta = nodeMap.get(step.node);
               const stage = meta?.rag_stage ?? "protect";
-              const chipCls = STAGE_CHIP_STYLE[stage] ?? STAGE_CHIP_STYLE.protect;
+              const chipCls = STAGE_THEME[stage].pill;
               return (
                 <span
                   key={`${step.node}-${i}`}
                   className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium ${chipCls}`}
                 >
-                  {i + 1}. {THAI_NODE_LABELS[step.node] ?? step.node}
+                  {i + 1}. {getThaiNodeName(step.node)}
                 </span>
               );
             })

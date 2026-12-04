@@ -1,6 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  MODULES_METADATA as MODULE_CATALOG,
+  MODULE_MAP as CATALOG_MAP,
+  type ModuleMetadata as ModuleSpec,
+} from "@/data/modules";
+import {
+  ROW1_STAGE_DEFS as STAGE_DEFS,
+  STAGE_THEME,
+  type SeatType,
+} from "@/data/stages";
 import type { NodeInfo, RagStage, StepConfig } from "@/types/duckerflow";
 
 interface RagMapProps {
@@ -22,221 +32,7 @@ interface RagMapProps {
   swapPulseTick?: number;
 }
 
-type SeatType = "head" | "middle" | "terminal" | "side" | "custom";
-type ExtendedStage = RagStage | "custom";
-
-interface ModuleSpec {
-  id: string;
-  stage: ExtendedStage;
-  seatType: SeatType;
-  defaultSlot: number;
-  defaultPlaced: boolean;
-  thName: string;
-  brand: string;
-  monoName: string;
-  whatItDoes: string;
-  exampleBefore: string;
-  exampleAfter: string;
-  latencyMs: number;
-  modelSlug: string;
-  isNew?: boolean;
-}
-
-const STAGE_DEFS: Array<{
-  id: RagStage;
-  th: string;
-  en: string;
-  seatType: SeatType;
-  slots: number;
-  stripBg: string;
-  tintBg: string;
-  borderCls: string;
-  endCap?: boolean;
-}> = [
-  {
-    id: "ingest",
-    th: "อ่านเอกสาร",
-    en: "Ingest",
-    seatType: "head",
-    slots: 1,
-    stripBg: "bg-[#64748B]",
-    tintBg: "bg-[#F4F4F5]",
-    borderCls: "border-[#64748B]",
-  },
-  {
-    id: "protect",
-    th: "ปกปิดข้อมูลส่วนตัว",
-    en: "Protect",
-    seatType: "middle",
-    slots: 2,
-    stripBg: "bg-[#9333EA]",
-    tintBg: "bg-[#F3E8FF]/60",
-    borderCls: "border-[#9333EA]",
-  },
-  {
-    id: "structure",
-    th: "จัดข้อมูลให้เป็นระเบียบ",
-    en: "Structure",
-    seatType: "middle",
-    slots: 3,
-    stripBg: "bg-[#0EA5E9]",
-    tintBg: "bg-[#E0F2FE]/60",
-    borderCls: "border-[#0EA5E9]",
-  },
-  {
-    id: "chunk",
-    th: "หั่นเป็นชิ้นพร้อมใช้",
-    en: "Chunk",
-    seatType: "terminal",
-    slots: 1,
-    stripBg: "bg-[#EC4899]",
-    tintBg: "bg-[#FCE7F3]/60",
-    borderCls: "border-[#EC4899]",
-    endCap: true,
-  },
-];
-
-const STAGE_STRIP_MAP: Record<ExtendedStage, string> = {
-  ingest: "bg-[#64748B]",
-  protect: "bg-[#9333EA]",
-  structure: "bg-[#0EA5E9]",
-  chunk: "bg-[#EC4899]",
-  query: "bg-[#6366F1]",
-  custom: "bg-[#64748B]",
-};
-
-const MODULE_CATALOG: ModuleSpec[] = [
-  {
-    id: "ducker_ocr",
-    stage: "ingest",
-    seatType: "head",
-    defaultSlot: 0,
-    defaultPlaced: true,
-    thName: "ซ่อมคำเพี้ยนจากสแกน",
-    brand: "DuckerOCR",
-    monoName: "ducker_ocr",
-    whatItDoes:
-      "แก้คำเพี้ยนจาก OCR ภาษาไทย (Rule-based <0.1ms + ByT5 INT8) พร้อม Hard Token Masking กันตัวเลขเพี้ยน 100%",
-    exampleBefore: "ใบกำกัขภาษี 4,500 บาท",
-    exampleAfter: "ใบกำกับภาษี 4,500 บาท",
-    latencyMs: 0,
-    modelSlug: "byt5-int8",
-  },
-  {
-    id: "ducker_pii",
-    stage: "protect",
-    seatType: "middle",
-    defaultSlot: 0,
-    defaultPlaced: true,
-    thName: "ปกปิดข้อมูลส่วนตัว",
-    brand: "DuckerPII",
-    monoName: "ducker_pii",
-    whatItDoes:
-      "ตรวจจับและปิดบังข้อมูลส่วนบุคคลภาษาไทย (ชื่อ, เบอร์โทร, อีเมล, ที่อยู่, เลขบัตร) ด้วย ONNX INT8",
-    exampleBefore: "คุณสมมติ โทร 080-000-0001",
-    exampleAfter: "[NAME] โทร [PHONE]",
-    latencyMs: 50.4,
-    modelSlug: "duckerpii-onnx-int8",
-  },
-  {
-    id: "ducker_address",
-    stage: "structure",
-    seatType: "middle",
-    defaultSlot: 0,
-    defaultPlaced: true,
-    thName: "แยกที่อยู่",
-    brand: "DuckerAddress",
-    monoName: "ducker_address",
-    whatItDoes:
-      "แยกองค์ประกอบที่อยู่ไทย 5 ขั้น (Regex + GeoThai Trie + CRF) เป็นบ้านเลขที่ ซอย ถนน ตำบล อำเภอ จังหวัด และรหัสไปรษณีย์",
-    exampleBefore: "124/5 ต.ประชาธิปัตย์ อ.ธัญบุรี ปทุมธานี 12130",
-    exampleAfter: "{subdistrict, district, 12130}",
-    latencyMs: 6.3,
-    modelSlug: "geothai-crf",
-  },
-  {
-    id: "ducker_time",
-    stage: "structure",
-    seatType: "middle",
-    defaultSlot: 1,
-    defaultPlaced: true,
-    thName: "แยกวันเวลา",
-    brand: "DuckerTime",
-    monoName: "ducker_time",
-    whatItDoes:
-      "แปลงวัน-เวลาภาษาไทยธรรมชาติ (นาฬิกา 6 ช่วง, พ.ศ. ย่อ, คำสัมพัทธ์, คืนข้ามวัน) เป็น ISO-8601 แบบ Rule-based",
-    exampleBefore: "คืนวันศุกร์ ตีสอง",
-    exampleAfter: "Saturday 02:00:00+07:00",
-    latencyMs: 4.0,
-    modelSlug: "rule-based",
-  },
-  {
-    id: "ducker_sku",
-    stage: "structure",
-    seatType: "middle",
-    defaultSlot: 2,
-    defaultPlaced: true,
-    thName: "แยกรหัสสินค้า",
-    brand: "DuckerSKU",
-    monoName: "ducker_sku",
-    whatItDoes:
-      "สกัดคุณลักษณะสินค้าไทย 7 ประเภท (Brand, Color, Size, Material, Gender, Quantity, Unit) และแปลงหน่วยแพ็ค",
-    exampleBefore: "เสื้อยืดสีดำ ไซส์ XL แพ็ค 3 ตัว",
-    exampleAfter: "color: ดำ, size: XL, 3 pcs",
-    latencyMs: 0,
-    modelSlug: "wangchanberta-int8",
-  },
-  {
-    id: "ducker_chunk",
-    stage: "chunk",
-    seatType: "terminal",
-    defaultSlot: 0,
-    defaultPlaced: true,
-    thName: "หั่นเอกสาร",
-    brand: "DuckerChunk",
-    monoName: "ducker_chunk",
-    whatItDoes:
-      "หั่นเอกสารไทยสำหรับ RAG (CPU-only, ไม่ใช้โมเดล/GPU): ซ่อม PDF noise, คงหัวตาราง Markdown และอ้างอิง page_range",
-    exampleBefore: "หน้า 1/5 # สัญญาเช่า หากผู้เช่า...",
-    exampleAfter: "contextual_text + page_range",
-    latencyMs: 0,
-    modelSlug: "rule-based",
-  },
-  {
-    id: "ducker_query",
-    stage: "query",
-    seatType: "side",
-    defaultSlot: 0,
-    defaultPlaced: true,
-    thName: "แก้คำค้น",
-    brand: "DuckerQuery",
-    monoName: "ducker_query",
-    whatItDoes:
-      "เติมคำค้นอัตโนมัติ แก้ลืมเปลี่ยนแป้นเกษมณี แก้คำสะกดผิด และเกลาคำค้น RAG ด้วย Trie (<10ms) + DuckerQuery GGUF",
-    exampleBefore: "Lk]k / ดฟหะฟยร",
-    exampleAfter: "ศาลา / fastapi",
-    latencyMs: 0,
-    modelSlug: "trie-gguf",
-  },
-  {
-    id: "custom_module",
-    stage: "custom",
-    seatType: "custom",
-    defaultSlot: 0,
-    defaultPlaced: false,
-    thName: "โมดูลใหม่",
-    brand: "DuckerCustom",
-    monoName: "ducker_custom",
-    whatItDoes: "สล็อตสาธิตสำหรับเสียบโมดูลใหม่ลงในท่ออัตโนมัติ (Custom Stage)",
-    exampleBefore: "ข้อความต้นทางที่ยังไม่จัดรูปแบบ",
-    exampleAfter: "ผลลัพธ์จากโมดูลใหม่",
-    latencyMs: 5.0,
-    modelSlug: "duckercustom-th",
-    isNew: true,
-  },
-];
-
-const CATALOG_MAP = new Map(MODULE_CATALOG.map((m) => [m.id, m]));
+type ExtendedStage = RagStage;
 
 const INITIAL_SEATS: Record<string, { stage: ExtendedStage; slot: number }> = {
   ducker_ocr: { stage: "ingest", slot: 0 },
@@ -246,14 +42,12 @@ const INITIAL_SEATS: Record<string, { stage: ExtendedStage; slot: number }> = {
   ducker_sku: { stage: "structure", slot: 2 },
   ducker_chunk: { stage: "chunk", slot: 0 },
   ducker_query: { stage: "query", slot: 0 },
-  custom_module: { stage: "custom", slot: 0 },
 };
 
 function isValidSeat(seatType: SeatType, targetSeatType: SeatType): boolean {
   if (seatType === "terminal") return targetSeatType === "terminal";
   if (seatType === "head") return targetSeatType === "head";
   if (seatType === "side") return targetSeatType === "side";
-  if (seatType === "custom") return targetSeatType === "custom";
   return targetSeatType === "middle";
 }
 
@@ -261,7 +55,6 @@ function getInvalidSeatMessage(mod: ModuleSpec): string {
   if (mod.seatType === "terminal") return "ก้อนนี้วางได้เฉพาะท้ายท่อ";
   if (mod.seatType === "head") return "ก้อนนี้วางได้เฉพาะช่องแรก (อ่านเอกสาร)";
   if (mod.seatType === "side") return "ก้อนนี้วางได้เฉพาะแถวเตรียมคำค้น";
-  if (mod.seatType === "custom") return "ก้อนนี้วางได้เฉพาะแถวส่วนเพิ่มเติม";
   return "ก้อนนี้วางได้เฉพาะช่องกลาง (ปกปิดข้อมูล/จัดระเบียบ)";
 }
 
@@ -669,7 +462,7 @@ export default function RagMap({
 
         <div className="flex flex-wrap items-center justify-between gap-1">
           <div
-            className={`inline-flex items-center gap-1 rounded-sm border border-white/40 px-1 py-0.5 ${STAGE_STRIP_MAP[mod.stage]}`}
+            className={`inline-flex items-center gap-1 rounded-sm border border-white/40 px-1 py-0.5 ${STAGE_THEME[mod.stage].strip}`}
           >
             {isOn ? (
               <>
@@ -709,10 +502,6 @@ export default function RagMap({
           ) : isSoon ? (
             <span className="text-[11px] font-medium text-[#1F1B2E]">
               เร็ว ๆ นี้
-            </span>
-          ) : mod.isNew ? (
-            <span className="rounded-sm bg-[#9333EA] px-1.5 py-0.5 text-[11px] font-semibold text-white">
-              ใหม่
             </span>
           ) : (
             <button
@@ -946,14 +735,15 @@ export default function RagMap({
                         ? "grid-cols-1 sm:grid-cols-2"
                         : "grid-cols-1";
 
+                  const theme = STAGE_THEME[st.id];
                   return (
                     <div
                       key={st.id}
-                      className={`flex min-w-0 flex-col overflow-hidden rounded-xl border ${st.borderCls} ${st.tintBg} ${
+                      className={`flex min-w-0 flex-col overflow-hidden rounded-xl border ${theme.border} ${theme.tint} ${
                         st.endCap ? "terminal-endcap" : ""
                       } ${flexCls}`}
                     >
-                      <div className={`h-1.5 w-full ${st.stripBg}`} />
+                      <div className={`h-1.5 w-full ${theme.strip}`} />
                       <div className="flex flex-wrap items-center justify-between gap-1 px-1 pt-1 pb-1">
                         <span className="text-[11px] font-semibold text-[#1F1B2E]">
                           {st.th}
@@ -1644,7 +1434,7 @@ export default function RagMap({
               mobileTrayOpen ? "flex" : "hidden md:flex"
             } touch-pan-x snap-x flex-nowrap items-stretch gap-2 overflow-x-auto pb-1 md:pb-2`}
           >
-            {MODULE_CATALOG.filter((m) => m.id !== "custom_module").map((mod) => {
+            {MODULE_CATALOG.map((mod) => {
               const placed = isPlaced(mod.id);
               if (placed) {
                 return (

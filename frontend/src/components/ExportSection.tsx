@@ -11,6 +11,10 @@ interface ExportSectionProps {
   steps: StepConfig[];
 }
 
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL || "https://ducker-flow-api.vercel.app"
+).replace(/\/$/, "");
+
 export default function ExportSection({
   viewMode,
   onSwitchToDev,
@@ -48,9 +52,9 @@ export default function ExportSection({
 
   const codeContent =
     exportFormat === "curl"
-      ? `curl -X POST https://ducker-flow-api.vercel.app/v1/pipeline/run \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify({ steps, input_text: inputText }).replace(/'/g, "'\\''")}'`
+      ? `curl -X POST ${API_BASE_URL}/v1/pipeline/run \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify({ steps, input_text: inputText }).replace(/'/g, "'\\''")}'`
       : exportFormat === "python"
-        ? `import requests\n\nresp = requests.post(\n    "https://ducker-flow-api.vercel.app/v1/pipeline/run",\n    json=${JSON.stringify({ steps, input_text: inputText }, null, 4)}\n)\nprint(resp.json()["final_text"])`
+        ? `import requests\n\nresp = requests.post(\n    "${API_BASE_URL}/v1/pipeline/run",\n    json=${JSON.stringify({ steps, input_text: inputText }, null, 4)}\n)\nprint(resp.json()["final_text"])`
         : exportFormat === "yaml"
           ? `name: duckerflow-thai-rag\nversion: 1.0\nnodes:\n${activeNodeIds.map((id) => `  - id: ${id}\n    enabled: true`).join("\n")}`
           : jsonString;
