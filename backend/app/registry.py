@@ -159,6 +159,8 @@ class NodeRegistry:
                     message=f"Unavailable: {type(exc).__name__}",
                 )
 
+        # Prepared adapters in app/adapters/ (ducker_chunk, ducker_sku, ducker_query, ducker_ocr)
+        # remain gated as Coming soon until their full release on the Hub.
         adapters: list[BaseNodeAdapter] = [
             address_adapter,
             time_adapter,
@@ -166,7 +168,7 @@ class NodeRegistry:
             UnavailableAdapter(
                 node_id="ducker_chunk",
                 rag_stage="chunk",
-                version="pending-step6",
+                version="4df6b1c",
                 model="none",
             ),
             UnavailableAdapter(

@@ -32,23 +32,21 @@ def test_health_nodes_and_presets() -> None:
     nodes_res = client.get("/v1/nodes")
     assert nodes_res.status_code == 200
     nodes = nodes_res.json()
-    assert len(nodes) == 7
+    assert len(nodes) == 3
     for node in nodes:
         assert node["rag_stage"] in VALID_RAG_STAGES
         assert node["version"]
         assert node["model"]
 
     status_by_id = {n["node_id"]: n["status"] for n in nodes}
-    assert status_by_id["ducker_address"] == "ready"
-    assert status_by_id["ducker_time"] == "ready"
-    assert status_by_id["ducker_pii"] == "ready"
-    for pending_id in ("ducker_chunk", "ducker_sku", "ducker_query", "ducker_ocr"):
-        assert status_by_id[pending_id] == "unavailable"
+    assert set(status_by_id.keys()) == {"ducker_address", "ducker_time", "ducker_pii"}
+    assert all(status == "ready" for status in status_by_id.values())
 
     presets_res = client.get("/v1/presets")
     assert presets_res.status_code == 200
     presets = presets_res.json()
-    assert len(presets) == 5
+    assert len(presets) == 2
+    assert {p["preset_id"] for p in presets} == {"order_extraction", "pdpa_masking"}
     for preset in presets:
         assert preset["rag_stage"]
         assert all(stage in VALID_RAG_STAGES for stage in preset["rag_stage"])
@@ -136,7 +134,7 @@ def test_error_boundaries_and_graceful_degradation(monkeypatch: pytest.MonkeyPat
         json={
             "input_text": "ติดต่อ คุณสมมติ โทร 080-000-0001",
             "steps": [
-                {"node": "ducker_chunk", "enabled": True, "config": {}},
+                {"node": "ducker_sku", "enabled": True, "config": {}},
                 {"node": "ducker_pii", "enabled": True, "config": {}},
             ],
         },

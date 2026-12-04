@@ -151,3 +151,59 @@
 [hidden] {
   display: none !important;
 }
+
+@keyframes duckEyeBlink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(0.1); }
+}
+
+@keyframes duckHoverTilt {
+  0% { transform: rotate(0deg); }
+  30% { transform: rotate(-7deg); }
+  65% { transform: rotate(6deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes duckClickBounce {
+  0% { transform: translateY(0); }
+  25% { transform: translateY(-4px); }
+  50% { transform: translateY(0); }
+  75% { transform: translateY(-2.5px); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes duckRunningBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+
+@keyframes duckWarmingRock {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+
+.duck-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: duckEyeBlink 5.5s ease-in-out infinite;
+}
+
+.duck-logo {
+  transform-origin: center bottom;
+}
+
+.duck-logo:hover:not(.duck-running):not(.duck-bouncing) {
+  animation: duckHoverTilt 0.45s ease-in-out;
+}
+
+.duck-bouncing {
+  animation: duckClickBounce 0.48s ease-out;
+}
+
+.duck-running {
+  animation: duckRunningBob 0.65s ease-in-out infinite;
+}
+
+.duck-warming {
+  animation: duckWarmingRock 1.4s ease-in-out infinite;
+}

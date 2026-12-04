@@ -1,18 +1,23 @@
 "use client";
 
+import { useState } from "react";
+
 export type ApiStatus = "Static Preview" | "Warming up..." | "Live API";
 
 interface NavbarProps {
   viewMode: "simple" | "dev";
   onChangeViewMode: (mode: "simple" | "dev") => void;
   apiStatus: ApiStatus;
+  isRunning?: boolean;
 }
 
 export default function Navbar({
   viewMode,
   onChangeViewMode,
   apiStatus,
+  isRunning = false,
 }: NavbarProps) {
+  const [bouncing, setBouncing] = useState(false);
   const statusBadgeClass =
     apiStatus === "Live API"
       ? "border-[#BBF7D0] bg-[#ECFDF5] text-[#16A34A]"
@@ -31,24 +36,39 @@ export default function Navbar({
     <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E5EF] bg-white px-4 py-3">
       <div className="flex flex-wrap items-center gap-3">
         {/* Rubber-duck LEGO Brand Logo */}
-        <svg
-          width="38"
-          height="36"
-          viewBox="0 0 38 36"
-          fill="none"
+        <button
+          type="button"
+          onClick={() => setBouncing(true)}
+          onAnimationEnd={() => setBouncing(false)}
           aria-label="DuckerFlow Logo"
-          className="shrink-0"
+          className={`duck-logo shrink-0 cursor-pointer rounded focus:outline-none ${
+            isRunning
+              ? "duck-running"
+              : bouncing
+                ? "duck-bouncing"
+                : apiStatus === "Warming up..."
+                  ? "duck-warming"
+                  : ""
+          }`}
         >
-          <rect x="13" y="2" width="5" height="3" rx="1" fill="#A855F7" stroke="#581C87" strokeWidth="1" />
-          <rect x="21" y="2" width="5" height="3" rx="1" fill="#A855F7" stroke="#581C87" strokeWidth="1" />
-          <rect x="11" y="5" width="17" height="11" rx="2" fill="#9333EA" stroke="#581C87" strokeWidth="1.5" />
-          <circle cx="23.5" cy="9.5" r="1.5" fill="#FFFFFF" />
-          <rect x="28" y="9" width="7" height="5" rx="1.5" fill="#F59E0B" stroke="#92400E" strokeWidth="1.2" />
-          <rect x="4" y="13" width="5" height="3" rx="1" fill="#A855F7" stroke="#581C87" strokeWidth="1" />
-          <rect x="3" y="16" width="27" height="12" rx="2" fill="#7E22CE" stroke="#581C87" strokeWidth="1.5" />
-          <rect x="3" y="28" width="27" height="4" rx="1.5" fill="#581C87" />
-          <rect x="9" y="19" width="12" height="6" rx="1.5" fill="#A855F7" stroke="#581C87" strokeWidth="1" />
-        </svg>
+          <svg
+            width="38"
+            height="36"
+            viewBox="0 0 38 36"
+            fill="none"
+            aria-hidden="true"
+          >
+            <rect x="13" y="2" width="5" height="3" rx="1" fill="#A855F7" stroke="#581C87" strokeWidth="1" />
+            <rect x="21" y="2" width="5" height="3" rx="1" fill="#A855F7" stroke="#581C87" strokeWidth="1" />
+            <rect x="11" y="5" width="17" height="11" rx="2" fill="#9333EA" stroke="#581C87" strokeWidth="1.5" />
+            <circle cx="23.5" cy="9.5" r="1.5" fill="#FFFFFF" className="duck-eye" />
+            <rect x="28" y="9" width="7" height="5" rx="1.5" fill="#F59E0B" stroke="#92400E" strokeWidth="1.2" />
+            <rect x="4" y="13" width="5" height="3" rx="1" fill="#A855F7" stroke="#581C87" strokeWidth="1" />
+            <rect x="3" y="16" width="27" height="12" rx="2" fill="#7E22CE" stroke="#581C87" strokeWidth="1.5" />
+            <rect x="3" y="28" width="27" height="4" rx="1.5" fill="#581C87" />
+            <rect x="9" y="19" width="12" height="6" rx="1.5" fill="#A855F7" stroke="#581C87" strokeWidth="1" />
+          </svg>
+        </button>
 
         <div>
           <div className="flex flex-wrap items-center gap-2">

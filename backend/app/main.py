@@ -45,6 +45,9 @@ ALLOWED_ORIGINS = [
 RATE_LIMIT = os.getenv("RATE_LIMIT", "20/minute")
 PIPELINE_TIMEOUT_S = float(os.getenv("PIPELINE_TIMEOUT_S", "15.0"))
 NODE_TIMEOUT_S = float(os.getenv("NODE_TIMEOUT_S", "5.0"))
+EXPOSE_UNAVAILABLE = (
+    os.getenv("DUCKER_EXPOSE_UNAVAILABLE", "").strip().lower() in {"1", "true", "yes"}
+)
 
 limiter = Limiter(key_func=get_remote_address)
 pipeline_semaphore = asyncio.Semaphore(2)
@@ -69,7 +72,9 @@ app.add_middleware(GZipMiddleware, minimum_size=500)
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 async def root_status_page() -> HTMLResponse:
-    nodes = registry.list_nodes()
+    nodes = [
+        n for n in registry.list_nodes() if EXPOSE_UNAVAILABLE or n.status == "ready"
+    ]
     rows_html = "\n".join(
         f"<tr>"
         f"<td><code>{n.node_id}</code></td>"
@@ -147,12 +152,17 @@ async def health() -> dict[str, str]:
 
 @app.get("/v1/nodes", response_model=list[NodeInfo])
 async def list_nodes() -> list[NodeInfo]:
-    return registry.list_nodes()
+    nodes = registry.list_nodes()
+    if EXPOSE_UNAVAILABLE:
+        return nodes
+    return [n for n in nodes if n.status == "ready"]
 
 
 @app.get("/v1/presets", response_model=list[PresetInfo])
 async def list_presets() -> list[PresetInfo]:
-    return PRESETS
+    if EXPOSE_UNAVAILABLE:
+        return PRESETS
+    return [p for p in PRESETS if p.status == "ready"]
 
 
 async def _execute_pipeline(

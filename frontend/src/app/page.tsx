@@ -62,24 +62,6 @@ function augmentPresets(base: PresetInfo[]): PresetInfo[] {
       ],
       samples: DEFAULT_SAMPLES,
     },
-    {
-      preset_id: "full_doc",
-      title: "เตรียมเอกสารเต็มรูปแบบ",
-      description: "รองรับการซ่อม OCR และหั่นเอกสารอัตโนมัติ (เร็ว ๆ นี้)",
-      rag_stage: ["ingest", "protect", "structure", "chunk"],
-      status: "unavailable",
-      steps: [],
-      samples: [],
-    },
-    {
-      preset_id: "query_prep",
-      title: "เตรียมคำค้น",
-      description: "แก้คำสะกดและขยายคำค้นภาษาไทยก่อนค้น Vector DB (เร็ว ๆ นี้)",
-      rag_stage: ["query"],
-      status: "unavailable",
-      steps: [],
-      samples: [],
-    },
   ];
   const merged = base.map((p) => ({
     ...p,
@@ -517,6 +499,7 @@ export default function PlaygroundPage() {
         viewMode={viewMode}
         onChangeViewMode={setViewMode}
         apiStatus={apiStatus}
+        isRunning={isRunning}
       />
 
       {/* Zone 1: Interactive LEGO Pipeline Baseplate */}

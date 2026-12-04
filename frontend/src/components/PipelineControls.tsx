@@ -13,9 +13,6 @@ import type {
 const PRESET_THAI_TITLES: Record<string, string> = {
   order_extraction: "ดึงข้อมูลจากออร์เดอร์",
   pdpa_masking: "ปกปิดข้อมูลส่วนตัว",
-  rag_ready: "พร้อมเข้า RAG",
-  full_doc: "เตรียมเอกสารเต็มรูปแบบ",
-  query_prep: "เตรียมคำค้น",
 };
 
 const SAMPLE_THAI_LABELS: Record<string, string> = {

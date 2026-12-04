@@ -22,38 +22,6 @@ export const STATIC_NODES: NodeInfo[] = [
     model: "DuckerMaster/DuckerPII-Thai-Base (onnx/model_int8.onnx)",
     status: "ready",
   },
-  {
-    node_id: "ducker_chunk",
-    rag_stage: "chunk",
-    version: "pending-step6",
-    model: "none",
-    status: "unavailable",
-    message: "Coming soon",
-  },
-  {
-    node_id: "ducker_sku",
-    rag_stage: "structure",
-    version: "pending",
-    model: "DuckerMaster/DuckerSKU-Parse-Thai-Base",
-    status: "unavailable",
-    message: "Coming soon",
-  },
-  {
-    node_id: "ducker_query",
-    rag_stage: "query",
-    version: "pending",
-    model: "DuckerMaster/DuckerQuery-0.5B-Thai",
-    status: "unavailable",
-    message: "Coming soon",
-  },
-  {
-    node_id: "ducker_ocr",
-    rag_stage: "ingest",
-    version: "pending",
-    model: "DuckerMaster/DuckerOCR-Restore-Thai-Base",
-    status: "unavailable",
-    message: "Coming soon",
-  },
 ];
 
 export const STATIC_PRESETS: PresetInfo[] = [
@@ -72,9 +40,9 @@ export const STATIC_PRESETS: PresetInfo[] = [
     samples: [
       {
         kind: "happy",
-        label: "ข้อมูลสมมติ: คำสั่งซื้อมาตรฐาน",
+        label: "ข้อมูลสมมติ: คำสั่งซื้อต่างจังหวัด + เวลานัดรับ",
         input_text:
-          "ส่งสินค้าให้ คุณสมมติ ใจดี 99/1 ซ.ทดสอบ 5 แขวงคลองเตย เขตคลองเตย กทม 10110 โทร 080-000-0001 นัดรับพรุ่งนี้ 10 โมง",
+          "ส่งพัสดุให้ คุณวราภรณ์ สุขใจ 88/19 ม.4 ต.สุเทพ อ.เมืองเชียงใหม่ จ.เชียงใหม่ 50200 โทร 089-765-4321 นัดรับพรุ่งนี้ 10 โมงเช้า",
       },
     ],
   },
@@ -88,8 +56,9 @@ export const STATIC_PRESETS: PresetInfo[] = [
     samples: [
       {
         kind: "happy",
-        label: "ข้อมูลสมมติ: ข้อความแชทที่มีชื่อและเบอร์โทร",
-        input_text: "ติดต่อ คุณสมมติ ทดสอบ เบอร์ 080-000-0004 เพื่อยืนยันออเดอร์",
+        label: "ข้อมูลสมมติ: ยืนยันตัวตนและบัญชีครบ 6 ประเภท PII",
+        input_text:
+          "ยืนยันตัวตน คุณสมชาย ใจดี โทร 081-234-5678 อีเมล somchai@mail.com เลขบัตร 1100700001234 บัญชี กสิกรไทย 1234567890",
       },
     ],
   },

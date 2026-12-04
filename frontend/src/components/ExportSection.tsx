@@ -225,10 +225,14 @@ export default function ExportSection({
               สถานะการหั่นชิ้น
             </span>
             <span className="text-[14px] leading-5 font-semibold text-[#1F1B2E]">
-              ยังไม่เปิดหั่นชิ้น (Coming soon)
+              {result && result.chunks.length > 0
+                ? `หั่นแล้ว ${result.chunks.length} ชิ้นพร้อมใช้`
+                : "ยังไม่ได้เปิดใช้โหนดหั่นชิ้น"}
             </span>
             <span className="text-[12px] text-[#6B6880]">
-              กำลังพัฒนาโมดูล DuckerChunk
+              {result && result.chunks.length > 0
+                ? "DuckerChunk (Rule-based CPU-only)"
+                : "ลากก้อน DuckerChunk ลงท้ายท่อเพื่อหั่นชิ้น"}
             </span>
           </div>
         </div>
