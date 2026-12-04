@@ -677,7 +677,7 @@ export default function RagMap({
           className="touch-pan-x overflow-x-auto pb-2"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
-          <div className="flex min-w-[960px] flex-row items-center gap-3 2xl:min-w-0">
+          <div className="flex min-w-[1220px] flex-row items-center gap-3 2xl:min-w-0">
             {/* Left End: Paper Slip (External Source) */}
             <div
               className={`flex w-[136px] shrink-0 flex-col gap-1 rounded-xl border-2 border-dashed border-[#9CA3AF] bg-white p-2 transition-transform ${
