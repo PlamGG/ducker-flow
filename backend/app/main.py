@@ -19,6 +19,7 @@ from slowapi.util import get_remote_address
 from app.presets import PRESETS
 from app.registry import registry
 from app.schemas import (
+    VALID_NODE_IDS,
     NodeInfo,
     PipelineEnvelope,
     PipelineRunRequest,
@@ -27,7 +28,6 @@ from app.schemas import (
     SingleNodeRunRequest,
     StepConfig,
     TraceItem,
-    VALID_NODE_IDS,
 )
 
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -86,12 +86,22 @@ async def root_status_page() -> HTMLResponse:
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>DuckerFlow API — Status</title>
   <style>
-    body {{ font-family: system-ui, -apple-system, sans-serif; max-width: 780px; margin: 40px auto; padding: 0 16px; color: #1F1B2E; background: #FAFAFC; }}
-    .card {{ background: #fff; border: 1px solid #E7E5EF; border-radius: 12px; padding: 20px; margin-bottom: 16px; }}
+    body {{
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 780px; margin: 40px auto; padding: 0 16px;
+      color: #1F1B2E; background: #FAFAFC;
+    }}
+    .card {{
+      background: #fff; border: 1px solid #E7E5EF;
+      border-radius: 12px; padding: 20px; margin-bottom: 16px;
+    }}
     h1 {{ margin: 0 0 6px; font-size: 22px; }}
     p {{ margin: 0 0 12px; color: #6B6880; font-size: 14px; }}
     .actions {{ display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }}
-    a.btn {{ display: inline-block; padding: 8px 14px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; }}
+    a.btn {{
+      display: inline-block; padding: 8px 14px; border-radius: 8px;
+      text-decoration: none; font-size: 13px; font-weight: 600;
+    }}
     a.primary {{ background: #9333EA; color: #fff; }}
     a.secondary {{ background: #F3E8FF; color: #4C1D95; border: 1px solid #E9D5FF; }}
     table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
@@ -120,7 +130,10 @@ async def root_status_page() -> HTMLResponse:
       <thead><tr><th>Node ID</th><th>Stage</th><th>Status</th><th>Version</th></tr></thead>
       <tbody>{rows_html}</tbody>
     </table>
-    <p style="margin-top:12px;">เรียกใช้แบบต่อท่อ: <code>POST /v1/pipeline/run</code> · เรียกใช้รายตัว: <code>POST /v1/nodes/{{node_id}}/run</code></p>
+    <p style="margin-top:12px;">
+      เรียกใช้แบบต่อท่อ: <code>POST /v1/pipeline/run</code> ·
+      เรียกใช้รายตัว: <code>POST /v1/nodes/{{node_id}}/run</code>
+    </p>
   </div>
 </body>
 </html>"""

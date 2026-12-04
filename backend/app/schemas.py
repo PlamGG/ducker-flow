@@ -39,7 +39,10 @@ class PipelineRunRequest(BaseModel):
     model_config = {
         "json_schema_extra": {
             "example": {
-                "input_text": "ส่งสินค้าให้ คุณสมมติ ใจดี 99/1 ซ.ทดสอบ 5 แขวงคลองเตย เขตคลองเตย กทม 10110 โทร 080-000-0001 นัดรับพรุ่งนี้ 10 โมง",
+                "input_text": (
+                    "ส่งสินค้าให้ คุณสมมติ ใจดี 99/1 ซ.ทดสอบ 5 แขวงคลองเตย "
+                    "เขตคลองเตย กทม 10110 โทร 080-000-0001 นัดรับพรุ่งนี้ 10 โมง"
+                ),
                 "steps": [
                     {"node": "ducker_pii", "enabled": True, "config": {"mask_mode": "tag"}},
                     {"node": "ducker_address", "enabled": True, "config": {}},
