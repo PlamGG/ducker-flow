@@ -8,9 +8,10 @@ import uuid
 os.environ.setdefault("HF_HOME", os.path.join(tempfile.gettempdir(), "hf_cache"))
 os.environ.setdefault("PYTHAINLP_DATA_DIR", os.path.join(tempfile.gettempdir(), "pythainlp-data"))
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import HTMLResponse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
@@ -23,7 +24,10 @@ from app.schemas import (
     PipelineRunRequest,
     PipelineRunResponse,
     PresetInfo,
+    SingleNodeRunRequest,
+    StepConfig,
     TraceItem,
+    VALID_NODE_IDS,
 )
 
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -61,6 +65,66 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 app.add_middleware(GZipMiddleware, minimum_size=500)
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+async def root_status_page() -> HTMLResponse:
+    nodes = registry.list_nodes()
+    rows_html = "\n".join(
+        f"<tr>"
+        f"<td><code>{n.node_id}</code></td>"
+        f"<td>{n.rag_stage}</td>"
+        f"<td><span class='badge {'ok' if n.status == 'ready' else 'soon'}'>{n.status}</span></td>"
+        f"<td><code>{n.version[:12]}</code></td>"
+        f"</tr>"
+        for n in nodes
+    )
+    html = f"""<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DuckerFlow API — Status</title>
+  <style>
+    body {{ font-family: system-ui, -apple-system, sans-serif; max-width: 780px; margin: 40px auto; padding: 0 16px; color: #1F1B2E; background: #FAFAFC; }}
+    .card {{ background: #fff; border: 1px solid #E7E5EF; border-radius: 12px; padding: 20px; margin-bottom: 16px; }}
+    h1 {{ margin: 0 0 6px; font-size: 22px; }}
+    p {{ margin: 0 0 12px; color: #6B6880; font-size: 14px; }}
+    .actions {{ display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }}
+    a.btn {{ display: inline-block; padding: 8px 14px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; }}
+    a.primary {{ background: #9333EA; color: #fff; }}
+    a.secondary {{ background: #F3E8FF; color: #4C1D95; border: 1px solid #E9D5FF; }}
+    table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
+    th, td {{ text-align: left; padding: 8px 10px; border-bottom: 1px solid #E7E5EF; }}
+    th {{ color: #6B6880; font-weight: 600; }}
+    .badge {{ padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }}
+    .ok {{ background: #ECFDF5; color: #16A34A; }}
+    .soon {{ background: #F4F4F5; color: #6B6880; }}
+    code {{ background: #F4F4F5; padding: 2px 5px; border-radius: 4px; font-size: 12px; }}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>DuckerFlow API <span class="badge ok">online</span></h1>
+    <p>Modular Thai NLP &amp; RAG Pipeline Backend (v0.1.0)</p>
+    <div class="actions">
+      <a class="btn primary" href="/docs">Swagger UI (/docs)</a>
+      <a class="btn secondary" href="/redoc">ReDoc (/redoc)</a>
+      <a class="btn secondary" href="/v1/health">Health (/v1/health)</a>
+      <a class="btn secondary" href="/v1/nodes">Nodes (/v1/nodes)</a>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="margin:0 0 10px;font-size:16px;">Node Registry</h2>
+    <table>
+      <thead><tr><th>Node ID</th><th>Stage</th><th>Status</th><th>Version</th></tr></thead>
+      <tbody>{rows_html}</tbody>
+    </table>
+    <p style="margin-top:12px;">เรียกใช้แบบต่อท่อ: <code>POST /v1/pipeline/run</code> · เรียกใช้รายตัว: <code>POST /v1/nodes/{{node_id}}/run</code></p>
+  </div>
+</body>
+</html>"""
+    return HTMLResponse(content=html)
 
 
 @app.get("/v1/health")
@@ -220,3 +284,23 @@ async def run_pipeline(request: Request, payload: PipelineRunRequest) -> Pipelin
         extracted=envelope.extracted,
         trace=trace,
     )
+
+
+@app.post("/v1/nodes/{node_id}/run", response_model=PipelineRunResponse)
+@limiter.limit(RATE_LIMIT)
+async def run_single_node(
+    request: Request,
+    node_id: str,
+    payload: SingleNodeRunRequest,
+) -> PipelineRunResponse:
+    """Run a single DuckerFlow node directly by node_id."""
+    if node_id not in VALID_NODE_IDS:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Unknown node '{node_id}'. Must be one of: {sorted(VALID_NODE_IDS)}",
+        )
+    pipeline_req = PipelineRunRequest(
+        input_text=payload.input_text,
+        steps=[StepConfig(node=node_id, enabled=True, config=payload.config)],
+    )
+    return await run_pipeline(request, pipeline_req)

@@ -36,6 +36,33 @@ class PipelineRunRequest(BaseModel):
     input_text: str = Field(..., max_length=3000)
     steps: list[StepConfig] = Field(..., min_length=1, max_length=10)
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "input_text": "ส่งสินค้าให้ คุณสมมติ ใจดี 99/1 ซ.ทดสอบ 5 แขวงคลองเตย เขตคลองเตย กทม 10110 โทร 080-000-0001 นัดรับพรุ่งนี้ 10 โมง",
+                "steps": [
+                    {"node": "ducker_pii", "enabled": True, "config": {"mask_mode": "tag"}},
+                    {"node": "ducker_address", "enabled": True, "config": {}},
+                    {"node": "ducker_time", "enabled": True, "config": {}},
+                ],
+            }
+        }
+    }
+
+
+class SingleNodeRunRequest(BaseModel):
+    input_text: str = Field(..., max_length=3000)
+    config: dict[str, Any] = Field(default_factory=dict)
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "input_text": "ติดต่อ คุณสมมติ ใจดี โทร 080-000-0001",
+                "config": {},
+            }
+        }
+    }
+
 
 class ExtractedData(BaseModel):
     pii: list[dict[str, Any]] = Field(default_factory=list)
