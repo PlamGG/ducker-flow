@@ -4,7 +4,7 @@
 
 **DuckerFlow** is a modular Thai NLP **data preparation and PDPA guardrail layer** before RAG. It takes raw Thai text (up to 3,000 characters per request), runs configurable pipeline nodes (structure extraction, temporal normalization, PII masking), and returns standardized JSON and clean text ready for Embedding / Vector DB ingestion. It is **not** an end-to-end RAG system and does **not** host an OCR engine, Embedding model, Vector DB, or LLM.
 
-* **Live Demo (Vercel):** https://ducker-flow-86nxg6pak-plams-projects-1216646f.vercel.app/
+* **Live Demo (Vercel):** https://ducker-flow.vercel.app/
 * **Backend API (Status & Swagger UI):** https://ducker-flow-api.vercel.app/ ([`/docs`](https://ducker-flow-api.vercel.app/docs) · [`/v1/health`](https://ducker-flow-api.vercel.app/v1/health))
 * **Repository:** https://github.com/PlamGG/ducker-flow
 
