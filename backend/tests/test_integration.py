@@ -32,24 +32,32 @@ def test_health_nodes_and_presets() -> None:
     nodes_res = client.get("/v1/nodes")
     assert nodes_res.status_code == 200
     nodes = nodes_res.json()
-    assert len(nodes) == 3
+    assert len(nodes) == 7
     for node in nodes:
         assert node["rag_stage"] in VALID_RAG_STAGES
         assert node["version"]
         assert node["model"]
 
     status_by_id = {n["node_id"]: n["status"] for n in nodes}
-    assert set(status_by_id.keys()) == {"ducker_address", "ducker_time", "ducker_pii"}
-    assert all(status == "ready" for status in status_by_id.values())
+    assert status_by_id["ducker_address"] == "ready"
+    assert status_by_id["ducker_time"] == "ready"
+    assert status_by_id["ducker_pii"] == "ready"
+    for pending_id in ("ducker_chunk", "ducker_sku", "ducker_query", "ducker_ocr"):
+        assert status_by_id[pending_id] == "unavailable"
+        pending_node = next(n for n in nodes if n["node_id"] == pending_id)
+        assert pending_node["model"] == "Coming soon"
+        assert pending_node["version"] == "pending"
 
     presets_res = client.get("/v1/presets")
     assert presets_res.status_code == 200
     presets = presets_res.json()
-    assert len(presets) == 2
-    assert {p["preset_id"] for p in presets} == {"order_extraction", "pdpa_masking"}
+    assert len(presets) == 6
     for preset in presets:
         assert preset["rag_stage"]
         assert all(stage in VALID_RAG_STAGES for stage in preset["rag_stage"])
+        if preset["status"] == "unavailable":
+            assert preset["samples"] == []
+            assert preset["steps"] == []
 
 
 def test_order_sensitivity_contract() -> None:

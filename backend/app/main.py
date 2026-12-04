@@ -72,9 +72,7 @@ app.add_middleware(GZipMiddleware, minimum_size=500)
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 async def root_status_page() -> HTMLResponse:
-    nodes = [
-        n for n in registry.list_nodes() if EXPOSE_UNAVAILABLE or n.status == "ready"
-    ]
+    nodes = registry.list_nodes()
     rows_html = "\n".join(
         f"<tr>"
         f"<td><code>{n.node_id}</code></td>"
@@ -155,14 +153,24 @@ async def list_nodes() -> list[NodeInfo]:
     nodes = registry.list_nodes()
     if EXPOSE_UNAVAILABLE:
         return nodes
-    return [n for n in nodes if n.status == "ready"]
+    return [
+        n
+        if n.status == "ready"
+        else n.model_copy(update={"version": "pending", "model": "Coming soon"})
+        for n in nodes
+    ]
 
 
 @app.get("/v1/presets", response_model=list[PresetInfo])
 async def list_presets() -> list[PresetInfo]:
     if EXPOSE_UNAVAILABLE:
         return PRESETS
-    return [p for p in PRESETS if p.status == "ready"]
+    return [
+        p
+        if p.status == "ready"
+        else p.model_copy(update={"samples": [], "steps": []})
+        for p in PRESETS
+    ]
 
 
 async def _execute_pipeline(

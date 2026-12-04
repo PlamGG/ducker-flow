@@ -22,6 +22,38 @@ export const STATIC_NODES: NodeInfo[] = [
     model: "DuckerMaster/DuckerPII-Thai-Base (onnx/model_int8.onnx)",
     status: "ready",
   },
+  {
+    node_id: "ducker_chunk",
+    rag_stage: "chunk",
+    version: "pending",
+    model: "Coming soon",
+    status: "unavailable",
+    message: "Coming soon",
+  },
+  {
+    node_id: "ducker_sku",
+    rag_stage: "structure",
+    version: "pending",
+    model: "Coming soon",
+    status: "unavailable",
+    message: "Coming soon",
+  },
+  {
+    node_id: "ducker_query",
+    rag_stage: "query",
+    version: "pending",
+    model: "Coming soon",
+    status: "unavailable",
+    message: "Coming soon",
+  },
+  {
+    node_id: "ducker_ocr",
+    rag_stage: "ingest",
+    version: "pending",
+    model: "Coming soon",
+    status: "unavailable",
+    message: "Coming soon",
+  },
 ];
 
 export const STATIC_PRESETS: PresetInfo[] = [

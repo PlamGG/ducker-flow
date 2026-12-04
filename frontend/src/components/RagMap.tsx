@@ -35,9 +35,13 @@ interface RagMapProps {
 type ExtendedStage = RagStage;
 
 const INITIAL_SEATS: Record<string, { stage: ExtendedStage; slot: number }> = {
+  ducker_ocr: { stage: "ingest", slot: 0 },
   ducker_pii: { stage: "protect", slot: 0 },
   ducker_address: { stage: "structure", slot: 0 },
   ducker_time: { stage: "structure", slot: 1 },
+  ducker_sku: { stage: "structure", slot: 2 },
+  ducker_chunk: { stage: "chunk", slot: 0 },
+  ducker_query: { stage: "query", slot: 0 },
 };
 
 function isValidSeat(seatType: SeatType, targetSeatType: SeatType): boolean {
@@ -77,6 +81,10 @@ export default function RagMap({
   const trayDropRef = useRef<HTMLDivElement | null>(null);
 
   const [extraPlaced, setExtraPlaced] = useState<Record<string, boolean>>({
+    ducker_ocr: true,
+    ducker_sku: true,
+    ducker_chunk: true,
+    ducker_query: true,
     custom_module: false,
   });
   const [seats, setSeats] =
@@ -341,6 +349,10 @@ export default function RagMap({
   const handleResetAll = () => {
     pushPlateHistory();
     setExtraPlaced({
+      ducker_ocr: true,
+      ducker_sku: true,
+      ducker_chunk: true,
+      ducker_query: true,
       custom_module: false,
     });
     setSeats(INITIAL_SEATS);
@@ -913,11 +925,15 @@ export default function RagMap({
                       invalidSlotKey === "query:0" ? "slot-invalid-shake" : ""
                     }`}
                   >
-                    <div className="stud-footprint flex h-12 items-center justify-center rounded border border-dashed border-[#9CA3AF]">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#E7E5EF] bg-white text-[14px] font-semibold text-[#1F1B2E]">
-                        +
-                      </span>
-                    </div>
+                    {isPlaced("ducker_query") && CATALOG_MAP.get("ducker_query") ? (
+                      renderBrick(CATALOG_MAP.get("ducker_query")!, false)
+                    ) : (
+                      <div className="stud-footprint flex h-12 items-center justify-center rounded border border-dashed border-[#9CA3AF]">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#E7E5EF] bg-white text-[14px] font-semibold text-[#1F1B2E]">
+                          +
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
