@@ -17,7 +17,7 @@ All 7 Thai NLP modules in the DuckerFlow pipeline, ordered from document ingesti
 | Stage | Project & Node ID | What It Does | Demo Status | Repo | Model (HF) | Dataset (HF) |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
 | `ingest` | **Thai-OCR-Error-Restorer**<br/>`ducker_ocr` | Restores Thai OCR errors (Rule-based `<0.1ms` + ByT5 INT8) with Hard Token Masking for `100%` numeric safety | ⏳ Coming soon | Coming soon | Coming soon | Coming soon |
-| `protect` | **DuckerPII-Thai-Base**<br/>`ducker_pii` | Masks Thai PII (`NAME`, `PHONE`, `EMAIL`, `ADDRESS`, `THAI_ID`) using ONNX INT8 (`100.68 MB`) | 🟢 Live in Demo | [Hub](https://github.com/PlamGG/ducker-flow) | [Model](https://huggingface.co/DuckerMaster/DuckerPII-Thai-Base) | — |
+| `protect` | **DuckerPII-Thai-Base**<br/>`ducker_pii` | Masks Thai PII (`NAME`, `PHONE`, `EMAIL`, `ADDRESS`, `THAI_ID`) using ONNX INT8 (`100.68 MB`) | 🟢 Live in Demo | [GitHub](https://github.com/PlamGG/DuckerPII-Thai-Gateway) | [Model](https://huggingface.co/DuckerMaster/DuckerPII-Thai-Base) | [Dataset](https://huggingface.co/datasets/DuckerMaster/Thai-PII-Synthetic) |
 | `structure` | **Thai-Address-Component-Parser**<br/>`ducker_address` | 5-stage Thai address parser (Regex + GeoThai Trie + CRF) into house no., subdistrict, district, province, postcode | 🟢 Live in Demo | [GitHub](https://github.com/PlamGG/Thai-Address-Component-Parser) | [Model](https://huggingface.co/DuckerMaster/DuckerAddress-Parse-Thai-Base) | [Dataset](https://huggingface.co/datasets/DuckerMaster/Thai-Unstructured-Address-Parsing) |
 | `structure` | **Thai-Temporal-Normalizer**<br/>`ducker_time` | Rule-based normalizer for colloquial Thai dates/times (6-hour clock, BE years, relative days) to ISO-8601 | 🟢 Live in Demo | [GitHub](https://github.com/PlamGG/Thai-Temporal-Normalizer) | [Model](https://huggingface.co/DuckerMaster/DuckerTime-Normalize-Thai) | [Dataset](https://huggingface.co/datasets/DuckerMaster/Thai-Natural-DateTime-Dataset) |
 | `structure` | **Thai-Ecommerce-SKU-Parser**<br/>`ducker_sku` | Extracts 7 Thai product attributes and normalizes composite units (`Regex` + `WangchanBERTa INT8`) | ⏳ Coming soon | Coming soon | Coming soon | Coming soon |
@@ -181,8 +181,9 @@ npm install && npm run dev
 
 ## License
 
-| Component | License |
+| Component / Project | License |
 | :--- | :--- |
-| Orchestrator, Frontend & Adapters | Apache-2.0 |
-| `DuckerPII-Thai-Base` Weights | Apache-2.0 |
-| `ducker_time` / `ducker_address` Vendored Runtime | MIT / Apache-2.0 |
+| `DuckerFlow` (Orchestrator, Frontend & Adapters) | Apache-2.0 |
+| `DuckerPII-Thai-Base` (`ducker_pii`) | Apache-2.0 |
+| `Thai-Address-Component-Parser` (`ducker_address`) | Apache-2.0 |
+| `Thai-Temporal-Normalizer` (`ducker_time`) | MIT |

@@ -68,7 +68,9 @@ export const MODULES_METADATA: ModuleMetadata[] = [
     latencyMs: 50.4,
     modelSlug: "duckerpii-onnx-int8",
     links: {
+      github: "https://github.com/PlamGG/DuckerPII-Thai-Gateway",
       huggingface: "https://huggingface.co/DuckerMaster/DuckerPII-Thai-Base",
+      dataset: "https://huggingface.co/datasets/DuckerMaster/Thai-PII-Synthetic",
     },
   },
   {
