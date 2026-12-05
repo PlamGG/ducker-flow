@@ -21,7 +21,7 @@ All 7 Thai NLP modules in the DuckerFlow pipeline, ordered from document ingesti
 | `structure` | **Thai-Address-Component-Parser**<br/>`ducker_address` | 5-stage Thai address parser (Regex + GeoThai Trie + CRF) into house no., subdistrict, district, province, postcode | 🟢 Live in Demo | [GitHub](https://github.com/PlamGG/Thai-Address-Component-Parser) | [Model](https://huggingface.co/DuckerMaster/DuckerAddress-Parse-Thai-Base) | [Dataset](https://huggingface.co/datasets/DuckerMaster/Thai-Unstructured-Address-Parsing) |
 | `structure` | **Thai-Temporal-Normalizer**<br/>`ducker_time` | Rule-based normalizer for colloquial Thai dates/times (6-hour clock, BE years, relative days) to ISO-8601 | 🟢 Live in Demo | [GitHub](https://github.com/PlamGG/Thai-Temporal-Normalizer) | [Model](https://huggingface.co/DuckerMaster/DuckerTime-Normalize-Thai) | [Dataset](https://huggingface.co/datasets/DuckerMaster/Thai-Natural-DateTime-Dataset) |
 | `structure` | **Thai-Ecommerce-SKU-Parser**<br/>`ducker_sku` | Extracts 7 Thai product attributes and normalizes composite units (`Regex` + `WangchanBERTa INT8`) | ⏳ Coming soon | Coming soon | Coming soon | Coming soon |
-| `chunk` | **Thai-RAG-Clause-Chunker**<br/>`ducker_chunk` | CPU-only Thai RAG chunker (`no LLM/GPU`): repairs PDF noise, preserves Markdown tables, outputs `page_range` | ⏳ Coming soon | Coming soon | — | — |
+| `chunk` | **Thai-RAG-Clause-Chunker**<br/>`ducker_chunk` | CPU-only Thai RAG chunker (`no LLM/GPU`): repairs PDF noise, preserves Markdown tables, outputs `page_range` | 🟢 Live in Demo | [GitHub](https://github.com/PlamGG/Thai-RAG-Clause-Chunker) | — | — |
 | `query` | **Thai-Query-Autocomplete-Engine**<br/>`ducker_query` | Autocomplete, Kasemanee keyboard-layout fix, spelling correction & RAG query rewriting (`Trie <10ms` + GGUF) | ⏳ Coming soon | Coming soon | Coming soon | Coming soon |
 
 ### Which Module Should I Use?
@@ -43,7 +43,7 @@ flowchart LR
         ING["Ingest<br/>ducker_ocr (Coming soon)"]
         PRO["Protect<br/>ducker_pii"]
         STR["Structure<br/>address / time / sku"]
-        CHK["Chunk<br/>ducker_chunk (Coming soon)"]
+        CHK["Chunk<br/>ducker_chunk"]
         QRY["Query<br/>ducker_query (Coming soon)"]
         ING --> PRO --> STR --> CHK
     end
@@ -174,7 +174,7 @@ npm install && npm run dev
 
 * **Input & Step Caps:** Requests are capped at `3,000` characters and `10` pipeline steps (`422` on violation), with a `15s` pipeline timeout and `20/minute` per-IP rate limit (`slowapi`, per-instance in-memory).
 * **Token Limit:** `ducker_pii` truncates inputs at `416` subword tokens.
-* **Pending Nodes:** `ducker_chunk`, `ducker_sku`, `ducker_query`, and `ducker_ocr` are registered as `unavailable` (`Coming soon`).
+* **Pending Nodes:** `ducker_sku`, `ducker_query`, and `ducker_ocr` are registered as `unavailable` (`Coming soon`).
 * **Synthetic Evaluation:** All presets and smoke tests use synthetic Thai text; real-world noisy OCR or abbreviated addresses may degrade extraction accuracy.
 
 ---
