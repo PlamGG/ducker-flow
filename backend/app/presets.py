@@ -82,7 +82,7 @@ PRESETS: list[PresetInfo] = [
         title="RAG Ready",
         description="ปิดบังข้อมูลลับก่อนหั่นเอกสารเป็น Chunks พร้อมเข้า Vector DB",
         rag_stage=["protect", "chunk"],
-        status="unavailable",
+        status="ready",
         steps=[
             StepConfig(node="ducker_pii", enabled=True, config={"mask_mode": "tag"}),
             StepConfig(node="ducker_chunk", enabled=True, config={}),

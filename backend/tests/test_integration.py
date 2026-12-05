@@ -42,7 +42,8 @@ def test_health_nodes_and_presets() -> None:
     assert status_by_id["ducker_address"] == "ready"
     assert status_by_id["ducker_time"] == "ready"
     assert status_by_id["ducker_pii"] == "ready"
-    for pending_id in ("ducker_chunk", "ducker_sku", "ducker_query", "ducker_ocr"):
+    assert status_by_id["ducker_chunk"] == "ready"
+    for pending_id in ("ducker_sku", "ducker_query", "ducker_ocr"):
         assert status_by_id[pending_id] == "unavailable"
         pending_node = next(n for n in nodes if n["node_id"] == pending_id)
         assert pending_node["model"] == "Coming soon"

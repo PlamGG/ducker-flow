@@ -119,6 +119,9 @@ class NodeRegistry:
             address_adapter: BaseNodeAdapter = MockAddressAdapter()
             pii_adapter: BaseNodeAdapter = MockPIIAdapter()
             time_adapter: BaseNodeAdapter = MockTimeAdapter()
+            from app.adapters.ducker_chunk import DuckerChunkAdapter
+
+            chunk_adapter: BaseNodeAdapter = DuckerChunkAdapter()
         else:
             try:
                 from app.adapters.ducker_address import DuckerAddressAdapter
@@ -159,18 +162,26 @@ class NodeRegistry:
                     message=f"Unavailable: {type(exc).__name__}",
                 )
 
-        # Prepared adapters in app/adapters/ (ducker_chunk, ducker_sku, ducker_query, ducker_ocr)
+            try:
+                from app.adapters.ducker_chunk import DuckerChunkAdapter
+
+                chunk_adapter = DuckerChunkAdapter()
+            except Exception as exc:
+                chunk_adapter = UnavailableAdapter(
+                    node_id="ducker_chunk",
+                    rag_stage="chunk",
+                    version="4df6b1c",
+                    model="none",
+                    message=f"Unavailable: {type(exc).__name__}",
+                )
+
+        # Prepared adapters in app/adapters/ (ducker_sku, ducker_query, ducker_ocr)
         # remain gated as Coming soon until their full release on the Hub.
         adapters: list[BaseNodeAdapter] = [
             address_adapter,
             time_adapter,
             pii_adapter,
-            UnavailableAdapter(
-                node_id="ducker_chunk",
-                rag_stage="chunk",
-                version="4df6b1c",
-                model="none",
-            ),
+            chunk_adapter,
             UnavailableAdapter(
                 node_id="ducker_sku",
                 rag_stage="structure",

@@ -15,7 +15,11 @@ def test_presets_regression_mock() -> None:
     client = TestClient(app)
 
     ready_presets = [p for p in PRESETS if p.status == "ready"]
-    assert {p.preset_id for p in ready_presets} == {"order_extraction", "pdpa_masking"}
+    assert {p.preset_id for p in ready_presets} == {
+        "order_extraction",
+        "pdpa_masking",
+        "rag_ready",
+    }
 
     for preset in ready_presets:
         assert preset.rag_stage

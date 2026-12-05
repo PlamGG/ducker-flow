@@ -25,10 +25,9 @@ export const STATIC_NODES: NodeInfo[] = [
   {
     node_id: "ducker_chunk",
     rag_stage: "chunk",
-    version: "pending",
-    model: "Coming soon",
-    status: "unavailable",
-    message: "Coming soon",
+    version: "4df6b1c",
+    model: "none",
+    status: "ready",
   },
   {
     node_id: "ducker_sku",
