@@ -72,7 +72,9 @@ app.add_middleware(GZipMiddleware, minimum_size=500)
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 async def root_status_page() -> HTMLResponse:
-    nodes = registry.list_nodes()
+    nodes = [
+        n for n in registry.list_nodes() if EXPOSE_UNAVAILABLE or n.status == "ready"
+    ]
     rows_html = "\n".join(
         f"<tr>"
         f"<td><code>{n.node_id}</code></td>"
