@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  MODULES_METADATA as MODULE_CATALOG,
-  MODULE_MAP as CATALOG_MAP,
+  buildModulesFromNodes,
   type ModuleMetadata as ModuleSpec,
 } from "@/data/modules";
 import {
@@ -127,6 +126,26 @@ export default function RagMap({
     return () => clearTimeout(t);
   }, [swapPulseTick]);
 
+  const MODULE_CATALOG = useMemo(() => buildModulesFromNodes(nodes), [nodes]);
+  const CATALOG_MAP = useMemo(
+    () => new Map(MODULE_CATALOG.map((m) => [m.id, m])),
+    [MODULE_CATALOG]
+  );
+
+  useEffect(() => {
+    setSeats((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const mod of MODULE_CATALOG) {
+        if (!next[mod.id]) {
+          next[mod.id] = { stage: mod.stage, slot: mod.defaultSlot };
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [MODULE_CATALOG]);
+
   const nodeMap = useMemo(
     () => new Map(nodes.map((n) => [n.node_id, n])),
     [nodes]
@@ -169,7 +188,7 @@ export default function RagMap({
       }
       return prev;
     });
-  }, [steps]);
+  }, [steps, CATALOG_MAP]);
 
   const isPlaced = (id: string): boolean => {
     const info = nodeMap.get(id);

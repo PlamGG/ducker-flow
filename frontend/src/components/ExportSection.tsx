@@ -33,7 +33,12 @@ export default function ExportSection({
     ? Object.values(result.extracted.address).filter(Boolean).length
     : 0;
   const datetimeCount = result?.extracted.datetime.length ?? 0;
-  const entitiesCount = maskedCount + addressCount + datetimeCount;
+  const skuAttrs =
+    (result?.extracted.sku?.attributes as Record<string, unknown[]> | undefined) ?? {};
+  const skuCount = Object.values(skuAttrs).filter(
+    (v) => Array.isArray(v) && v.length > 0
+  ).length;
+  const entitiesCount = maskedCount + addressCount + datetimeCount + skuCount;
 
   const activeNodeIds = steps
     .filter((s) => s.enabled)

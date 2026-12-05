@@ -2,7 +2,7 @@ import asyncio
 from abc import ABC, abstractmethod
 from typing import Any
 
-from app.schemas import NodeStatus, PipelineEnvelope, RagStage
+from app.schemas import NodeCatalogMeta, NodeStatus, PipelineEnvelope, RagStage
 
 
 class BaseNodeAdapter(ABC):
@@ -18,6 +18,7 @@ class BaseNodeAdapter(ABC):
     model: str
     status: NodeStatus = "ready"
     message: str | None = None
+    catalog_meta: NodeCatalogMeta | None = None
 
     @abstractmethod
     async def run(self, envelope: PipelineEnvelope, config: dict[str, Any]) -> PipelineEnvelope:

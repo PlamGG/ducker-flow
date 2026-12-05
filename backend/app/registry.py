@@ -112,6 +112,11 @@ class NodeRegistry:
         self._adapters: dict[str, BaseNodeAdapter] = {}
         self._register_defaults()
 
+    def reload(self) -> None:
+        """Reload registered adapters according to current environment settings."""
+        self._adapters.clear()
+        self._register_defaults()
+
     def _register_defaults(self) -> None:
         use_mock = os.getenv("DUCKER_USE_MOCK", "false").lower() in ("1", "true", "yes")
 
@@ -186,19 +191,19 @@ class NodeRegistry:
                 node_id="ducker_sku",
                 rag_stage="structure",
                 version="pending",
-                model="DuckerMaster/DuckerSKU-Parse-Thai-Base",
+                model="Coming soon",
             ),
             UnavailableAdapter(
                 node_id="ducker_query",
                 rag_stage="query",
                 version="pending",
-                model="DuckerMaster/DuckerQuery-0.5B-Thai",
+                model="Coming soon",
             ),
             UnavailableAdapter(
                 node_id="ducker_ocr",
                 rag_stage="ingest",
                 version="pending",
-                model="DuckerMaster/DuckerOCR-Restore-Thai-Base",
+                model="Coming soon",
             ),
         ]
         for adapter in adapters:
@@ -216,6 +221,7 @@ class NodeRegistry:
                 model=a.model,
                 status=a.status,
                 message=a.message,
+                catalog=a.catalog_meta if a.status == "ready" else None,
             )
             for a in self._adapters.values()
         ]

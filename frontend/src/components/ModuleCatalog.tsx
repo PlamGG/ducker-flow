@@ -1,6 +1,6 @@
 "use client";
 
-import { MODULES_METADATA } from "@/data/modules";
+import { buildModulesFromNodes } from "@/data/modules";
 import { STAGE_THEME } from "@/data/stages";
 import type { NodeInfo } from "@/types/duckerflow";
 
@@ -25,6 +25,7 @@ function renderLinkChip(label: string, url?: string) {
 
 export default function ModuleCatalog({ viewMode, nodes }: ModuleCatalogProps) {
   const nodeMap = new Map(nodes.map((n) => [n.node_id, n]));
+  const modulesList = buildModulesFromNodes(nodes);
 
   return (
     <footer
@@ -74,11 +75,11 @@ export default function ModuleCatalog({ viewMode, nodes }: ModuleCatalogProps) {
         </div>
       </div>
 
-      {/* 7 Module Cards Grid */}
+      {/* Module Cards Grid */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {MODULES_METADATA.map((mod) => {
+        {modulesList.map((mod) => {
           const liveNode = nodeMap.get(mod.id);
-          const isReady = liveNode ? liveNode.status === "ready" : false;
+          const isReady = liveNode ? liveNode.status === "ready" : mod.released;
           const theme = STAGE_THEME[mod.stage];
 
           return (
@@ -116,19 +117,13 @@ export default function ModuleCatalog({ viewMode, nodes }: ModuleCatalogProps) {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1">
-                  {mod.released ? (
+                  {isReady ? (
                     <>
                       <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-medium text-[#134E4A]">
                         พัฒนาเสร็จแล้ว
                       </span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                          isReady
-                            ? "bg-[#F3E8FF] text-[#4C1D95]"
-                            : "bg-[#F4F4F5] text-[#1F1B2E]"
-                        }`}
-                      >
-                        {isReady ? "เล่นได้ในเดโม" : "เร็ว ๆ นี้ในเดโม"}
+                      <span className="rounded-full bg-[#F3E8FF] px-2 py-0.5 text-[11px] font-medium text-[#4C1D95]">
+                        เล่นได้ในเดโม
                       </span>
                     </>
                   ) : (
@@ -143,7 +138,7 @@ export default function ModuleCatalog({ viewMode, nodes }: ModuleCatalogProps) {
                   )}
                 </div>
 
-                {mod.released && (
+                {isReady && Object.keys(mod.links).length > 0 && (
                   <div className="mt-auto flex flex-wrap items-center gap-1 border-t border-[#E7E5EF] pt-1">
                     <span className="mr-1 text-[11px] font-medium text-[#6B6880]">
                       อ่านต่อ:

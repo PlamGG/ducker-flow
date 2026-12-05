@@ -1,4 +1,4 @@
-import type { RagStage } from "@/types/duckerflow";
+import type { NodeInfo, RagStage } from "@/types/duckerflow";
 import type { SeatType } from "./stages";
 
 export interface ModuleLinks {
@@ -151,7 +151,7 @@ export const MODULES_METADATA: ModuleMetadata[] = [
     exampleBefore: "หน้า 1/5 # สัญญาเช่า หากผู้เช่า...",
     exampleAfter: "contextual_text + page_range",
     metric: "CPU-only · 0 LLM/GPU",
-    latencyMs: 0,
+    latencyMs: 2.5,
     modelSlug: "rule-based",
     links: {
       github: "https://github.com/PlamGG/Thai-RAG-Clause-Chunker",
@@ -181,6 +181,99 @@ export const MODULE_MAP = new Map<string, ModuleMetadata>(
   MODULES_METADATA.map((m) => [m.id, m])
 );
 
-export function getThaiNodeName(nodeId: string): string {
+export function getThaiNodeName(nodeId: string, nodes?: NodeInfo[]): string {
+  const live = nodes?.find((n) => n.node_id === nodeId);
+  if (live?.status === "ready" && live.catalog?.th_name) {
+    return live.catalog.th_name;
+  }
   return MODULE_MAP.get(nodeId)?.thName ?? nodeId;
+}
+
+function defaultSeatForStage(stage: RagStage): SeatType {
+  if (stage === "ingest") return "head";
+  if (stage === "query") return "side";
+  if (stage === "chunk") return "terminal";
+  return "middle";
+}
+
+export function buildModulesFromNodes(nodes: NodeInfo[]): ModuleMetadata[] {
+  const nodeMap = new Map(nodes.map((n) => [n.node_id, n]));
+  const result: ModuleMetadata[] = [];
+  const seen = new Set<string>();
+
+  for (const base of MODULES_METADATA) {
+    seen.add(base.id);
+    const live = nodeMap.get(base.id);
+    if (!live) {
+      result.push(base);
+      continue;
+    }
+    const isReady = live.status === "ready";
+    if (isReady && live.catalog) {
+      result.push({
+        id: live.node_id,
+        stage: live.rag_stage,
+        seatType: live.catalog.seat_type ?? base.seatType,
+        defaultSlot: live.catalog.default_slot ?? base.defaultSlot,
+        released: true,
+        thName: live.catalog.th_name,
+        brand: live.catalog.brand,
+        projectName: live.catalog.project_name,
+        monoName: live.node_id,
+        whatItDoes: live.catalog.what_it_does,
+        exampleBefore: live.catalog.example_before,
+        exampleAfter: live.catalog.example_after,
+        metric: live.catalog.metric,
+        latencyMs: live.catalog.latency_ms,
+        modelSlug: live.catalog.model_slug,
+        links: live.catalog.links ?? {},
+      });
+    } else if (isReady) {
+      result.push({ ...base, stage: live.rag_stage, released: true });
+    } else {
+      result.push({
+        ...base,
+        released: false,
+        projectName: "Coming soon",
+        whatItDoes: "โมดูลนี้กำลังอยู่ในระหว่างการพัฒนา จะเปิดให้ใช้งานเร็ว ๆ นี้",
+        exampleBefore: "-",
+        exampleAfter: "-",
+        metric: "Coming soon",
+        latencyMs: 0,
+        modelSlug: "coming-soon",
+        links: {},
+      });
+    }
+  }
+
+  // Support brand-new backend modules added dynamically without editing frontend
+  for (const live of nodes) {
+    if (seen.has(live.node_id)) continue;
+    const isReady = live.status === "ready";
+    const cat = isReady ? live.catalog : null;
+    result.push({
+      id: live.node_id,
+      stage: live.rag_stage,
+      seatType: cat?.seat_type ?? defaultSeatForStage(live.rag_stage),
+      defaultSlot: cat?.default_slot ?? 0,
+      released: isReady,
+      thName: cat?.th_name ?? live.node_id,
+      brand: cat?.brand ?? live.node_id,
+      projectName: cat?.project_name ?? (isReady ? live.model : "Coming soon"),
+      monoName: live.node_id,
+      whatItDoes:
+        cat?.what_it_does ??
+        (isReady
+          ? `โมดูล ${live.node_id} พร้อมใช้งานจาก Backend`
+          : "โมดูลนี้กำลังอยู่ในระหว่างการพัฒนา จะเปิดให้ใช้งานเร็ว ๆ นี้"),
+      exampleBefore: cat?.example_before ?? "-",
+      exampleAfter: cat?.example_after ?? "-",
+      metric: cat?.metric ?? (isReady ? live.version.slice(0, 12) : "Coming soon"),
+      latencyMs: cat?.latency_ms ?? 0,
+      modelSlug: cat?.model_slug ?? (isReady ? live.model : "coming-soon"),
+      links: cat?.links ?? {},
+    });
+  }
+
+  return result;
 }

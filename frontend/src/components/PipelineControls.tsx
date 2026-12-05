@@ -216,7 +216,10 @@ export default function PipelineControls({
                   key={`${step.node}-${i}`}
                   className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium ${chipCls}`}
                 >
-                  {i + 1}. {getThaiNodeName(step.node)}
+                  {i + 1}.{" "}
+                  {meta?.status === "ready" && meta.catalog?.th_name
+                    ? meta.catalog.th_name
+                    : getThaiNodeName(step.node)}
                 </span>
               );
             })

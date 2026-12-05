@@ -19,7 +19,6 @@ from slowapi.util import get_remote_address
 from app.presets import PRESETS
 from app.registry import registry
 from app.schemas import (
-    VALID_NODE_IDS,
     NodeInfo,
     PipelineEnvelope,
     PipelineRunRequest,
@@ -28,6 +27,7 @@ from app.schemas import (
     SingleNodeRunRequest,
     StepConfig,
     TraceItem,
+    is_known_node_id,
 )
 
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -158,7 +158,14 @@ async def list_nodes() -> list[NodeInfo]:
     return [
         n
         if n.status == "ready"
-        else n.model_copy(update={"version": "pending", "model": "Coming soon"})
+        else n.model_copy(
+            update={
+                "version": "pending",
+                "model": "Coming soon",
+                "message": "Coming soon",
+                "catalog": None,
+            }
+        )
         for n in nodes
     ]
 
@@ -170,7 +177,9 @@ async def list_presets() -> list[PresetInfo]:
     return [
         p
         if p.status == "ready"
-        else p.model_copy(update={"samples": [], "steps": []})
+        else p.model_copy(
+            update={"description": "Coming soon", "samples": [], "steps": []}
+        )
         for p in PRESETS
     ]
 
@@ -191,7 +200,11 @@ async def _execute_pipeline(
 
         adapter = registry.get(step.node)
         if adapter is None or adapter.status == "unavailable":
-            reason = adapter.message if adapter else "Node not found in registry"
+            reason = (
+                (adapter.message if adapter else "Unknown node")
+                if EXPOSE_UNAVAILABLE
+                else "Coming soon"
+            )
             trace.append(
                 TraceItem(
                     step=idx,
@@ -327,10 +340,10 @@ async def run_single_node(
     payload: SingleNodeRunRequest,
 ) -> PipelineRunResponse:
     """Run a single DuckerFlow node directly by node_id."""
-    if node_id not in VALID_NODE_IDS:
+    if not is_known_node_id(node_id):
         raise HTTPException(
             status_code=404,
-            detail=f"Unknown node '{node_id}'. Must be one of: {sorted(VALID_NODE_IDS)}",
+            detail="Unknown node",
         )
     pipeline_req = PipelineRunRequest(
         input_text=payload.input_text,

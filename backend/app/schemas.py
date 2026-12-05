@@ -1,10 +1,14 @@
-from typing import Any, Literal, Optional
+from typing import TYPE_CHECKING, Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
+
+if TYPE_CHECKING:
+    pass
 
 RagStage = Literal["ingest", "protect", "structure", "chunk", "query"]
 NodeStatus = Literal["ready", "unavailable"]
 TraceStatus = Literal["ok", "unavailable", "fallback", "error"]
+SeatType = Literal["head", "middle", "terminal", "side"]
 
 VALID_NODE_IDS = frozenset(
     {
@@ -19,6 +23,14 @@ VALID_NODE_IDS = frozenset(
 )
 
 
+def is_known_node_id(node_id: str) -> bool:
+    if node_id in VALID_NODE_IDS:
+        return True
+    from app.registry import registry
+
+    return registry.get(node_id) is not None
+
+
 class StepConfig(BaseModel):
     node: str
     enabled: bool = True
@@ -27,8 +39,8 @@ class StepConfig(BaseModel):
     @field_validator("node")
     @classmethod
     def validate_node_in_registry(cls, v: str) -> str:
-        if v not in VALID_NODE_IDS:
-            raise ValueError(f"Unknown node '{v}'. Must be one of: {sorted(VALID_NODE_IDS)}")
+        if not is_known_node_id(v):
+            raise ValueError("Unknown node")
         return v
 
 
@@ -104,6 +116,23 @@ class PipelineRunResponse(BaseModel):
     trace: list[TraceItem] = Field(default_factory=list)
 
 
+class NodeCatalogMeta(BaseModel):
+    model_config = {"protected_namespaces": ()}
+
+    th_name: str
+    brand: str
+    project_name: str
+    what_it_does: str
+    example_before: str
+    example_after: str
+    metric: str
+    latency_ms: float = 0.0
+    model_slug: str = "rule-based"
+    seat_type: SeatType = "middle"
+    default_slot: int = 0
+    links: dict[str, str] = Field(default_factory=dict)
+
+
 class NodeInfo(BaseModel):
     node_id: str
     rag_stage: RagStage
@@ -111,6 +140,7 @@ class NodeInfo(BaseModel):
     model: str
     status: NodeStatus
     message: Optional[str] = None
+    catalog: Optional[NodeCatalogMeta] = None
 
 
 class PresetSample(BaseModel):

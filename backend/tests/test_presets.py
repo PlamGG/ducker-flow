@@ -1,13 +1,28 @@
 import os
+from collections.abc import Iterator
 
-os.environ["DUCKER_USE_MOCK"] = "true"
+import pytest
+from fastapi.testclient import TestClient
 
-from fastapi.testclient import TestClient  # noqa: E402
-
-from app.main import app, limiter  # noqa: E402
-from app.presets import PRESETS  # noqa: E402
+from app.main import app, limiter
+from app.presets import PRESETS
+from app.registry import registry
 
 VALID_RAG_STAGES = {"ingest", "protect", "structure", "chunk", "query"}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def use_mock_registry() -> Iterator[None]:
+    """Ensure mock adapters are loaded cleanly for preset regression tests."""
+    prev = os.environ.get("DUCKER_USE_MOCK")
+    os.environ["DUCKER_USE_MOCK"] = "true"
+    registry.reload()
+    yield
+    if prev is None:
+        os.environ.pop("DUCKER_USE_MOCK", None)
+    else:
+        os.environ["DUCKER_USE_MOCK"] = prev
+    registry.reload()
 
 
 def test_presets_regression_mock() -> None:

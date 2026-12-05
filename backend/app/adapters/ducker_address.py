@@ -19,7 +19,7 @@ from src.stages.stage2_geothai import Stage2GeoThaiEngine  # noqa: E402
 from src.stages.stage3_features import FeatureExtractor  # noqa: E402
 
 from app.adapters.base import BaseNodeAdapter  # noqa: E402
-from app.schemas import NodeStatus, PipelineEnvelope, RagStage  # noqa: E402
+from app.schemas import NodeCatalogMeta, NodeStatus, PipelineEnvelope, RagStage  # noqa: E402
 
 HF_REPO_ID = "DuckerMaster/DuckerAddress-Parse-Thai-Base"
 DEFAULT_VERSION = "305d0d3"
@@ -33,6 +33,30 @@ class DuckerAddressAdapter(BaseNodeAdapter):
     version = DEFAULT_VERSION
     model = f"{HF_REPO_ID} (CRF)"
     status: NodeStatus = "ready"
+    catalog_meta = NodeCatalogMeta(
+        th_name="แยกที่อยู่",
+        brand="DuckerAddress",
+        project_name="Thai-Address-Component-Parser",
+        what_it_does=(
+            "แยกองค์ประกอบที่อยู่ไทย 5 ขั้น (Regex + GeoThai Trie + CRF) "
+            "เป็นบ้านเลขที่ ซอย ถนน ตำบล อำเภอ จังหวัด และรหัสไปรษณีย์"
+        ),
+        example_before="124/5 ต.ประชาธิปัตย์ อ.ธัญบุรี ปทุมธานี 12130",
+        example_after="{subdistrict, district, 12130}",
+        metric="Macro-F1 0.9626 · p95 3.88ms",
+        latency_ms=6.3,
+        model_slug="geothai-crf",
+        seat_type="middle",
+        default_slot=0,
+        links={
+            "github": "https://github.com/PlamGG/Thai-Address-Component-Parser",
+            "huggingface": "https://huggingface.co/DuckerMaster/DuckerAddress-Parse-Thai-Base",
+            "dataset": (
+                "https://huggingface.co/datasets/DuckerMaster/"
+                "Thai-Unstructured-Address-Parsing"
+            ),
+        },
+    )
 
     def __init__(self) -> None:
         hf_rev = os.getenv("DUCKER_ADDRESS_HF_REV", "").strip()

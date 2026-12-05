@@ -1,8 +1,7 @@
 import asyncio
 import os
+from collections.abc import Iterator
 from typing import Any
-
-os.environ["DUCKER_USE_MOCK"] = "true"
 
 import httpx
 import pytest
@@ -14,6 +13,20 @@ from app.registry import registry
 from app.schemas import PipelineEnvelope
 
 VALID_RAG_STAGES = {"ingest", "protect", "structure", "chunk", "query"}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def use_mock_registry() -> Iterator[None]:
+    """Ensure mock adapters are loaded cleanly for integration tests."""
+    prev = os.environ.get("DUCKER_USE_MOCK")
+    os.environ["DUCKER_USE_MOCK"] = "true"
+    registry.reload()
+    yield
+    if prev is None:
+        os.environ.pop("DUCKER_USE_MOCK", None)
+    else:
+        os.environ["DUCKER_USE_MOCK"] = prev
+    registry.reload()
 
 
 @pytest.fixture(autouse=True)
@@ -48,6 +61,7 @@ def test_health_nodes_and_presets() -> None:
         pending_node = next(n for n in nodes if n["node_id"] == pending_id)
         assert pending_node["model"] == "Coming soon"
         assert pending_node["version"] == "pending"
+        assert pending_node["catalog"] is None
 
     presets_res = client.get("/v1/presets")
     assert presets_res.status_code == 200
@@ -57,8 +71,16 @@ def test_health_nodes_and_presets() -> None:
         assert preset["rag_stage"]
         assert all(stage in VALID_RAG_STAGES for stage in preset["rag_stage"])
         if preset["status"] == "unavailable":
+            assert preset["description"] == "Coming soon"
             assert preset["samples"] == []
             assert preset["steps"] == []
+
+    unknown_single = client.post(
+        "/v1/nodes/non_existent_node/run",
+        json={"input_text": "สวัสดี", "config": {}},
+    )
+    assert unknown_single.status_code == 404
+    assert "ducker_sku" not in unknown_single.text
 
 
 def test_order_sensitivity_contract() -> None:

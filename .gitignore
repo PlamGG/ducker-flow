@@ -9,5 +9,6 @@ backend/models/
 *.onnx
 frontend/.next/
 frontend/node_modules/
+frontend/tsconfig.tsbuildinfo
 
 .vercel

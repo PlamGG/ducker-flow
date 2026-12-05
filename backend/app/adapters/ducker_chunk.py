@@ -12,7 +12,7 @@ with warnings.catch_warnings():
     from duckerchunk import ClauseChunker  # noqa: E402
 
 from app.adapters.base import BaseNodeAdapter  # noqa: E402
-from app.schemas import NodeStatus, PipelineEnvelope, RagStage  # noqa: E402
+from app.schemas import NodeCatalogMeta, NodeStatus, PipelineEnvelope, RagStage  # noqa: E402
 
 
 class DuckerChunkAdapter(BaseNodeAdapter):
@@ -23,6 +23,23 @@ class DuckerChunkAdapter(BaseNodeAdapter):
     version = "4df6b1c"
     model = "none"
     status: NodeStatus = "ready"
+    catalog_meta = NodeCatalogMeta(
+        th_name="หั่นเอกสาร",
+        brand="DuckerChunk",
+        project_name="Thai-RAG-Clause-Chunker",
+        what_it_does=(
+            "หั่นเอกสารไทยสำหรับ RAG (CPU-only, ไม่ใช้โมเดล/GPU): ซ่อม PDF noise, "
+            "คงหัวตาราง Markdown และอ้างอิง page_range + start_char:end_char"
+        ),
+        example_before="หน้า 1/5 # สัญญาเช่า หากผู้เช่า...",
+        example_after="contextual_text + page_range",
+        metric="CPU-only · 0 LLM/GPU",
+        latency_ms=2.5,
+        model_slug="rule-based",
+        seat_type="terminal",
+        default_slot=0,
+        links={"github": "https://github.com/PlamGG/Thai-RAG-Clause-Chunker"},
+    )
 
     def __init__(self) -> None:
         with warnings.catch_warnings():

@@ -1,15 +1,29 @@
 import asyncio
 import os
 import time
+from collections.abc import Iterator
 
-os.environ["DUCKER_USE_MOCK"] = "false"
+import httpx
+import pytest
+from fastapi.testclient import TestClient
 
-import httpx  # noqa: E402
-import pytest  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
+from app.main import app, limiter
+from app.presets import PRESETS
+from app.registry import registry
 
-from app.main import app, limiter  # noqa: E402
-from app.presets import PRESETS  # noqa: E402
+
+@pytest.fixture(scope="module", autouse=True)
+def use_real_registry() -> Iterator[None]:
+    """Force real ONNX/CRF adapters for smoke release tests even after mock tests."""
+    prev = os.environ.get("DUCKER_USE_MOCK")
+    os.environ["DUCKER_USE_MOCK"] = "false"
+    registry.reload()
+    yield
+    if prev is None:
+        os.environ.pop("DUCKER_USE_MOCK", None)
+    else:
+        os.environ["DUCKER_USE_MOCK"] = prev
+    registry.reload()
 
 
 @pytest.fixture(autouse=True)
@@ -21,6 +35,12 @@ def test_real_ducker_pii_smoke_and_warm_latency() -> None:
     client = TestClient(app)
 
     nodes = client.get("/v1/nodes").json()
+    for ready_id in ("ducker_address", "ducker_time", "ducker_pii", "ducker_chunk"):
+        ready_node = next(n for n in nodes if n["node_id"] == ready_id)
+        assert ready_node["status"] == "ready"
+        assert ready_node["catalog"] is not None
+        assert ready_node["catalog"]["th_name"]
+        assert ready_node["catalog"]["brand"]
     pii_node = next(n for n in nodes if n["node_id"] == "ducker_pii")
     assert pii_node["status"] == "ready", f"ducker_pii failed to load: {pii_node.get('message')}"
     assert pii_node["rag_stage"] == "protect"
@@ -236,3 +256,50 @@ async def test_real_concurrent_15_requests() -> None:
         )
     assert all(r.status_code == 200 for r in responses)
     assert all(len(r.json()["trace"]) == 3 for r in responses)
+
+
+def test_real_ducker_pii_subword_long_window_and_mask_mode() -> None:
+    client = TestClient(app)
+
+    # 1. Subword BIO healing: email must be masked completely, not truncated to 1 char
+    res_email = client.post(
+        "/v1/pipeline/run",
+        json={
+            "input_text": "ส่งพัสดุให้ คุณวราภรณ์ สุขใจ อีเมล waraporn@mail.com โทร 089-765-4321",
+            "steps": [{"node": "ducker_pii", "enabled": True, "config": {"mask_mode": "tag"}}],
+        },
+    )
+    assert res_email.status_code == 200
+    final_email = res_email.json()["final_text"]
+    assert "waraporn@mail.com" not in final_email
+    assert "araporn@mail.com" not in final_email
+    assert "[EMAIL]" in final_email
+
+    # 2. Sliding window (>416 tokens): PII near end of long text must still be masked
+    long_text = ("ข้อมูลรายละเอียดสินค้าและเงื่อนไขการจัดส่งทั่วไป " * 35) + (
+        "ติดต่อ คุณสมชาย ใจดี โทร 081-234-5678 อีเมล somchai@mail.com"
+    )
+    res_long = client.post(
+        "/v1/pipeline/run",
+        json={
+            "input_text": long_text,
+            "steps": [{"node": "ducker_pii", "enabled": True, "config": {"mask_mode": "tag"}}],
+        },
+    )
+    assert res_long.status_code == 200
+    final_long = res_long.json()["final_text"]
+    assert "081-234-5678" not in final_long
+    assert "somchai@mail.com" not in final_long
+    assert "[PHONE]" in final_long
+
+    # 3. mask_mode="redact"
+    res_redact = client.post(
+        "/v1/pipeline/run",
+        json={
+            "input_text": "โทร 081-234-5678",
+            "steps": [{"node": "ducker_pii", "enabled": True, "config": {"mask_mode": "redact"}}],
+        },
+    )
+    assert res_redact.status_code == 200
+    assert "[REDACTED]" in res_redact.json()["final_text"]
+    assert "081-234-5678" not in res_redact.json()["final_text"]

@@ -17,7 +17,7 @@ All 7 Thai NLP modules in the DuckerFlow pipeline, ordered from document ingesti
 | Stage | Project & Node ID | What It Does | Demo Status | Repo | Model (HF) | Dataset (HF) |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
 | `ingest` | **Thai-OCR-Error-Restorer**<br/>`ducker_ocr` | Restores Thai OCR errors (Rule-based `<0.1ms` + ByT5 INT8) with Hard Token Masking for `100%` numeric safety | ⏳ Coming soon | Coming soon | Coming soon | Coming soon |
-| `protect` | **DuckerPII-Thai-Base**<br/>`ducker_pii` | Masks Thai PII (`NAME`, `PHONE`, `EMAIL`, `ADDRESS`, `THAI_ID`) using ONNX INT8 (`100.68 MB`) | 🟢 Live in Demo | [GitHub](https://github.com/PlamGG/DuckerPII-Thai-Gateway) | [Model](https://huggingface.co/DuckerMaster/DuckerPII-Thai-Base) | [Dataset](https://huggingface.co/datasets/DuckerMaster/Thai-PII-Synthetic) |
+| `protect` | **DuckerPII-Thai-Base**<br/>`ducker_pii` | Masks 7 Thai PII types (`NAME`, `PHONE`, `EMAIL`, `ADDRESS`, `ID_CARD`, `BANK`, `BANK_ACC`) using ONNX INT8 (`100.68 MB`, `tag`/`redact`/`block`) | 🟢 Live in Demo | [GitHub](https://github.com/PlamGG/DuckerPII-Thai-Gateway) | [Model](https://huggingface.co/DuckerMaster/DuckerPII-Thai-Base) | [Dataset](https://huggingface.co/datasets/DuckerMaster/Thai-PII-Synthetic) |
 | `structure` | **Thai-Address-Component-Parser**<br/>`ducker_address` | 5-stage Thai address parser (Regex + GeoThai Trie + CRF) into house no., subdistrict, district, province, postcode | 🟢 Live in Demo | [GitHub](https://github.com/PlamGG/Thai-Address-Component-Parser) | [Model](https://huggingface.co/DuckerMaster/DuckerAddress-Parse-Thai-Base) | [Dataset](https://huggingface.co/datasets/DuckerMaster/Thai-Unstructured-Address-Parsing) |
 | `structure` | **Thai-Temporal-Normalizer**<br/>`ducker_time` | Rule-based normalizer for colloquial Thai dates/times (6-hour clock, BE years, relative days) to ISO-8601 | 🟢 Live in Demo | [GitHub](https://github.com/PlamGG/Thai-Temporal-Normalizer) | [Model](https://huggingface.co/DuckerMaster/DuckerTime-Normalize-Thai) | [Dataset](https://huggingface.co/datasets/DuckerMaster/Thai-Natural-DateTime-Dataset) |
 | `structure` | **Thai-Ecommerce-SKU-Parser**<br/>`ducker_sku` | Extracts 7 Thai product attributes and normalizes composite units (`Regex` + `WangchanBERTa INT8`) | ⏳ Coming soon | Coming soon | Coming soon | Coming soon |
@@ -28,6 +28,7 @@ All 7 Thai NLP modules in the DuckerFlow pipeline, ordered from document ingesti
 * **Need PDPA compliance before storing/embedding?** → `ducker_pii`
 * **Need structured Thai address fields (`subdistrict`, `district`, `province`, `postcode`)?** → `ducker_address` (run **before** `ducker_pii` so `[ADDRESS]` masking does not hide fields)
 * **Need Thai natural dates/times normalized to `ISO-8601`?** → `ducker_time`
+* **Need Thai RAG clause chunking with preserved headings & Markdown tables?** → `ducker_chunk` (run **after** `ducker_pii` for PDPA-safe chunks)
 
 ---
 
@@ -173,7 +174,7 @@ npm install && npm run dev
 ## Limitations
 
 * **Input & Step Caps:** Requests are capped at `3,000` characters and `10` pipeline steps (`422` on violation), with a `15s` pipeline timeout and `20/minute` per-IP rate limit (`slowapi`, per-instance in-memory).
-* **Token Limit:** `ducker_pii` truncates inputs at `416` subword tokens.
+* **Long-Text Windowing:** `ducker_pii` processes `416`-token model passes over overlapping `350`-character sliding windows (`stride 250`) so inputs up to the `3,000`-character API cap are scanned without tail truncation.
 * **Pending Nodes:** `ducker_sku`, `ducker_query`, and `ducker_ocr` are registered as `unavailable` (`Coming soon`).
 * **Synthetic Evaluation:** All presets and smoke tests use synthetic Thai text; real-world noisy OCR or abbreviated addresses may degrade extraction accuracy.
 

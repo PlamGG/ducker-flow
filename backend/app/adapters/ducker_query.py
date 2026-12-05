@@ -9,7 +9,7 @@ if _VENDOR_DIR not in sys.path:
 from duckerquery import QueryEngine  # noqa: E402
 
 from app.adapters.base import BaseNodeAdapter  # noqa: E402
-from app.schemas import NodeStatus, PipelineEnvelope, RagStage  # noqa: E402
+from app.schemas import NodeCatalogMeta, NodeStatus, PipelineEnvelope, RagStage  # noqa: E402
 
 _DEFAULT_DOMAIN_DOCS = [
     "ศาลาว่าการกรุงเทพมหานคร เปิดให้บริการวันจันทร์ถึงศุกร์",
@@ -27,6 +27,28 @@ class DuckerQueryAdapter(BaseNodeAdapter):
     version = "tier1-kasemanee"
     model = "Tier 1: Kasemanee + Trie (no GGUF)"
     status: NodeStatus = "ready"
+    catalog_meta = NodeCatalogMeta(
+        th_name="แก้คำค้น",
+        brand="DuckerQuery",
+        project_name="Thai-Query-Autocomplete-Engine",
+        what_it_does=(
+            "เติมคำค้นอัตโนมัติ แก้ลืมเปลี่ยนแป้นเกษมณี และแก้คำสะกดผิดด้วย Trie + Kasemanee"
+        ),
+        example_before="Lk]k / ดฟหะฟยร",
+        example_after="ศาลา / fastapi",
+        metric="Tier1 <10ms · Sim 0.94",
+        latency_ms=1.5,
+        model_slug="trie-kasemanee",
+        seat_type="side",
+        default_slot=0,
+        links={
+            "huggingface": "https://huggingface.co/DuckerMaster/DuckerQuery-0.5B-Thai",
+            "dataset": (
+                "https://huggingface.co/datasets/DuckerMaster/"
+                "Thai-Query-Rewriting-Dataset"
+            ),
+        },
+    )
 
     def __init__(self) -> None:
         self._engine = QueryEngine().fit(_DEFAULT_DOMAIN_DOCS)

@@ -50,30 +50,21 @@ function augmentPresets(base: PresetInfo[]): PresetInfo[] {
   const extras: PresetInfo[] = [
     {
       preset_id: "rag_ready",
-      title: "พร้อมเข้า RAG",
-      description:
-        "สกัดข้อมูลโครงสร้าง ปกปิด PII และเตรียมข้อความให้พร้อมสำหรับจัดทำ Vector Embedding",
-      rag_stage: ["protect", "structure"],
+      title: "RAG Ready",
+      description: "ปิดบังข้อมูลลับก่อนหั่นเอกสารเป็น Chunks พร้อมเข้า Vector DB",
+      rag_stage: ["protect", "chunk"],
       status: "ready",
       steps: [
         { node: "ducker_pii", enabled: true, config: { mask_mode: "tag" } },
-        { node: "ducker_address", enabled: true, config: {} },
-        { node: "ducker_time", enabled: true, config: {} },
+        { node: "ducker_chunk", enabled: true, config: {} },
       ],
-      samples: DEFAULT_SAMPLES,
+      samples: STATIC_PRESETS.find((p) => p.preset_id === "rag_ready")?.samples ?? DEFAULT_SAMPLES,
     },
   ];
   const merged = base.map((p) => ({
     ...p,
-    steps:
-      p.preset_id === "order_extraction"
-        ? [
-            { node: "ducker_pii", enabled: true, config: { mask_mode: "tag" } },
-            { node: "ducker_address", enabled: true, config: {} },
-            { node: "ducker_time", enabled: true, config: {} },
-          ]
-        : p.steps,
-    samples: p.samples.length >= 3 ? p.samples : DEFAULT_SAMPLES,
+    samples:
+      p.status === "ready" && p.samples.length === 0 ? DEFAULT_SAMPLES : p.samples,
   }));
   for (const extra of extras) {
     if (!byId.has(extra.preset_id)) {
@@ -96,12 +87,13 @@ function computeStaticFallback(
   const piiEntities: Array<{ type: string; span: string }> = [];
   const addressExtracted: Record<string, string> = {};
   const datetimeExtracted: Array<Record<string, unknown>> = [];
+  const chunksExtracted: Array<{ chunk_id: number; text: string; token_count: number }> = [];
 
   const runPii = () => {
     const idRe = /\b[0-9]{13}\b/g;
     const phoneRe = /(?:0|๐)[0-9๐-๙]{1,2}-[0-9๐-๙]{3}-[0-9๐-๙]{4}/g;
     const emailRe = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-    const nameRe = /(?:Khun\s+[A-Z][a-z]+|คุณ[^\s,()]+(?:\s+[^\s,()]+)?|นางสาว[^\s,()]+(?:\s+[^\s,()]+)?)/g;
+    const nameRe = /(?:Khun\s+[A-Z][a-z]+|คุณ[^\s,()]+(?:\s+[^\s,()]+)?|นางสาว[^\s,()]+(?:\s+(?!อยู่\b)[^\s,()]+)?)/g;
 
     for (const m of working.match(nameRe) ?? []) {
       piiEntities.push({ type: "NAME", span: m });
@@ -109,9 +101,9 @@ function computeStaticFallback(
     working = working.replace(nameRe, "[NAME]");
 
     for (const m of working.match(idRe) ?? []) {
-      piiEntities.push({ type: "THAI_ID", span: m });
+      piiEntities.push({ type: "ID_CARD", span: m });
     }
-    working = working.replace(idRe, "[THAI_ID]");
+    working = working.replace(idRe, "[ID_CARD]");
 
     for (const m of working.match(phoneRe) ?? []) {
       piiEntities.push({ type: "PHONE", span: m });
@@ -126,33 +118,49 @@ function computeStaticFallback(
 
   const runAddress = () => {
     const addrMatch = working.match(
-      /(?:บ้านเลขที่\s*)?[0-9๐-๙/]+(?:\s+หมู่\s*[0-9๐-๙]+)?(?:\s+ถ\.[^\s]+)?(?:\s+(?:แขวง|ต\.)[^\s]+)(?:\s+(?:เขต|อ\.)[^\s]+)(?:\s+(?:จ\.|กรุงเทพมหานคร|กทม\.?)[^\s]*)?(?:\s+[0-9]{5})?/
+      /(?:บ้านเลขที่\s*)?[0-9๐-๙/]+(?:\s+(?:ม\.|หมู่)\s*[0-9๐-๙]+)?(?:\s+(?:ซ\.|ถ\.)[^\s]+(?:\s+[0-9]+)?)?(?:\s+(?:แขวง|ต\.)[^\s]+)(?:\s+(?:เขต|อ\.)[^\s]+)(?:\s+(?:จ\.[^\s]+|กรุงเทพมหานคร|กทม\.?))(?:\s+[0-9]{5})?/
     );
     if (addrMatch) {
       addressExtracted.full_address = addrMatch[0].trim();
       const post = addrMatch[0].match(/([0-9]{5})$/);
-      if (post) addressExtracted.postcode = post[1];
-      working = working.replace(addrMatch[0], "[ADDRESS]");
+      if (post) addressExtracted.postal_code = post[1];
     }
   };
 
   const runTime = () => {
     const dateMatch = working.match(
-      /(?:[0-9๐-๙]{1,2}\s+(?:มี\.ค\.|ม\.ค\.|ก\.พ\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s+[0-9๐-๙]{4}|[0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4}|พรุ่งนี้\s*[0-9]+\s*โมง)/
+      /(?:[0-9๐-๙]{1,2}\s+(?:มี\.ค\.|ม\.ค\.|ก\.พ\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s+[0-9๐-๙]{4}|[0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4}|พรุ่งนี้(?:\s*บ่าย)?\s*[0-9]+\s*โมง)/
     );
     if (dateMatch) {
       datetimeExtracted.push({
-        iso_value: "2026-03-12T00:00:00+07:00",
-        raw_text: dateMatch[0],
+        text_span: dateMatch[0],
+        type: "POINT",
+        iso_value: "2026-12-07T10:00:00+07:00",
+        precision: "exact",
       });
-      working = working.replace(dateMatch[0], "[DATE]");
     }
+  };
+
+  const runChunk = () => {
+    const parts = working
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const items = parts.length > 0 ? parts : working.trim() ? [working.trim()] : [];
+    items.forEach((chunkText, idx) => {
+      chunksExtracted.push({
+        chunk_id: idx,
+        text: chunkText,
+        token_count: Math.max(1, Math.round(chunkText.length / 4)),
+      });
+    });
   };
 
   const latencyByNode: Record<string, number> = {
     ducker_pii: 12.4,
     ducker_address: 18.1,
     ducker_time: 6.8,
+    ducker_chunk: 2.5,
   };
 
   for (const s of active) {
@@ -160,6 +168,7 @@ function computeStaticFallback(
     else if (s.node === "ducker_address") runAddress();
     else if (s.node === "ducker_pii" && !piiBeforeAddr) runPii();
     else if (s.node === "ducker_time") runTime();
+    else if (s.node === "ducker_chunk") runChunk();
   }
 
   const trace = active.map((s, idx) => ({
@@ -168,7 +177,7 @@ function computeStaticFallback(
     status: "ok" as const,
     latency_ms: latencyByNode[s.node] ?? 8.0,
     fallback_used: false,
-    text_changed: working !== text,
+    text_changed: working !== text && s.node === "ducker_pii",
     error: null,
   }));
 
@@ -181,7 +190,9 @@ function computeStaticFallback(
     request_id: "req_df_static_preview",
     total_latency_ms: totalLatency,
     raw_input_text: text,
+    current_text: working,
     final_text: working,
+    chunks: chunksExtracted,
     extracted: {
       pii: piiEntities,
       address: addressExtracted,
@@ -201,19 +212,20 @@ export default function PlaygroundPage() {
   const [selectedPresetId, setSelectedPresetId] = useState<string>(
     initialPresets[0].preset_id
   );
+  const initialSample = initialPresets[0].samples[0] ?? DEFAULT_SAMPLES[0];
   const [selectedSampleKind, setSelectedSampleKind] = useState<string>(
-    DEFAULT_SAMPLES[0].kind
+    initialSample.kind
   );
   const [sampleNote, setSampleNote] = useState<string | null>(
-    DEFAULT_SAMPLES[0].note ?? null
+    initialSample.note ?? null
   );
   const [steps, setSteps] = useState<StepConfig[]>(initialPresets[0].steps);
   const [history, setHistory] = useState<StepConfig[][]>([]);
   const [inputText, setInputText] = useState<string>(
-    DEFAULT_SAMPLES[0].input_text
+    initialSample.input_text
   );
   const [result, setResult] = useState<PipelineRunResponse | null>(() =>
-    computeStaticFallback(DEFAULT_SAMPLES[0].input_text, initialPresets[0].steps)
+    computeStaticFallback(initialSample.input_text, initialPresets[0].steps)
   );
   const [activeTab, setActiveTab] = useState<"trace" | "diff">("trace");
   const [isRunning, setIsRunning] = useState(false);

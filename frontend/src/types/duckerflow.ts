@@ -2,6 +2,21 @@ export type RagStage = "ingest" | "protect" | "structure" | "chunk" | "query";
 export type NodeStatus = "ready" | "unavailable";
 export type TraceStatus = "ok" | "unavailable" | "fallback" | "error";
 
+export interface NodeCatalogMeta {
+  th_name: string;
+  brand: string;
+  project_name: string;
+  what_it_does: string;
+  example_before: string;
+  example_after: string;
+  metric: string;
+  latency_ms: number;
+  model_slug: string;
+  seat_type: "head" | "middle" | "terminal" | "side";
+  default_slot: number;
+  links: Record<string, string>;
+}
+
 export interface NodeInfo {
   node_id: string;
   rag_stage: RagStage;
@@ -9,6 +24,7 @@ export interface NodeInfo {
   model: string;
   status: NodeStatus;
   message?: string | null;
+  catalog?: NodeCatalogMeta | null;
 }
 
 export interface StepConfig {
