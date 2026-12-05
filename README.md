@@ -187,3 +187,4 @@ npm install && npm run dev
 | `DuckerPII-Thai-Base` (`ducker_pii`) | Apache-2.0 |
 | `Thai-Address-Component-Parser` (`ducker_address`) | Apache-2.0 |
 | `Thai-Temporal-Normalizer` (`ducker_time`) | MIT |
+| `Thai-RAG-Clause-Chunker` (`ducker_chunk`) | Apache-2.0 |
