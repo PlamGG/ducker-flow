@@ -1,9 +1,12 @@
+import logging
 import os
 import re
 from typing import Any
 
 from app.adapters.base import BaseNodeAdapter
 from app.schemas import NodeInfo, NodeStatus, PipelineEnvelope, RagStage
+
+logger = logging.getLogger("duckerflow")
 
 
 class MockPIIAdapter(BaseNodeAdapter):
@@ -149,6 +152,7 @@ class NodeRegistry:
 
                 pii_adapter = DuckerPIIAdapter()
             except Exception as exc:
+                logger.exception("Failed to initialize ducker_pii adapter")
                 pii_adapter = UnavailableAdapter(
                     node_id="ducker_pii",
                     rag_stage="protect",
