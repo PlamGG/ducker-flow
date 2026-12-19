@@ -127,7 +127,7 @@ PRESETS: list[PresetInfo] = [
         title="Full RAG Prep",
         description="ซ่อมคำเพี้ยนจาก OCR ปิดบัง PII และหั่นเอกสารสำหรับ RAG",
         rag_stage=["ingest", "protect", "chunk"],
-        status="unavailable",
+        status="ready",
         steps=[
             StepConfig(node="ducker_ocr", enabled=True, config={}),
             StepConfig(node="ducker_pii", enabled=True, config={"mask_mode": "tag"}),

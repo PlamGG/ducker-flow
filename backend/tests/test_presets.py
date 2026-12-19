@@ -34,6 +34,7 @@ def test_presets_regression_mock() -> None:
         "order_extraction",
         "pdpa_masking",
         "rag_ready",
+        'full_rag_prep',
     }
 
     for preset in ready_presets:

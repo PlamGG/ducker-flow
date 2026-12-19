@@ -127,6 +127,9 @@ class NodeRegistry:
             from app.adapters.ducker_chunk import DuckerChunkAdapter
 
             chunk_adapter: BaseNodeAdapter = DuckerChunkAdapter()
+            from app.adapters.ducker_ocr import DuckerOCRAdapter
+
+            ocr_adapter: BaseNodeAdapter = DuckerOCRAdapter()
         else:
             try:
                 from app.adapters.ducker_address import DuckerAddressAdapter
@@ -180,13 +183,27 @@ class NodeRegistry:
                     message=f"Unavailable: {type(exc).__name__}",
                 )
 
-        # Prepared adapters in app/adapters/ (ducker_sku, ducker_query, ducker_ocr)
+            try:
+                from app.adapters.ducker_ocr import DuckerOCRAdapter
+
+                ocr_adapter = DuckerOCRAdapter()
+            except Exception as exc:
+                ocr_adapter = UnavailableAdapter(
+                    node_id="ducker_ocr",
+                    rag_stage="ingest",
+                    version="tier1-rule",
+                    model="Tier 1: Rule-based Normalizer (no ByT5)",
+                    message=f"Unavailable: {type(exc).__name__}",
+                )
+
+        # Prepared adapters in app/adapters/ (ducker_sku, ducker_query)
         # remain gated as Coming soon until their full release on the Hub.
         adapters: list[BaseNodeAdapter] = [
             address_adapter,
             time_adapter,
             pii_adapter,
             chunk_adapter,
+            ocr_adapter,
             UnavailableAdapter(
                 node_id="ducker_sku",
                 rag_stage="structure",
@@ -196,12 +213,6 @@ class NodeRegistry:
             UnavailableAdapter(
                 node_id="ducker_query",
                 rag_stage="query",
-                version="pending",
-                model="Coming soon",
-            ),
-            UnavailableAdapter(
-                node_id="ducker_ocr",
-                rag_stage="ingest",
                 version="pending",
                 model="Coming soon",
             ),

@@ -19,6 +19,7 @@
 | **ขั้นที่ 5 — เอกสาร & เดโม** | `Done` | Hub `README.md` (Ecosystem table, License แยกโปรเจกต์, Single-node API) + Backend `GET /` Status & `/docs` + `POST /v1/nodes/{node_id}/run` + `docs/ADDING_NEW_NODE.md` |
 | **ขั้นที่ 6 — ทดสอบขยายระบบ (โหนดที่ 4)** | `Done` | เปิดใช้ `ducker_chunk` (`Thai-RAG-Clause-Chunker`, pin `4df6b1c`, `rag_stage: chunk`, `model: none`) + เปิด Preset 3 `RAG Ready` (`ducker_pii → ducker_chunk`) |
 | **ขั้นที่ 7 — Hardening, Security & Dynamic Sync** | `Done` | `ducker_pii` BIO healing + Sliding Window (`3,000` chars) + `mask_mode`, Public API Security Scrub (`Coming soon`), Dynamic `NodeCatalogMeta`, `pytest` 13/13 ผ่าน |
+| **ขั้นที่ 8 — เปิดใช้งานโหนดที่ 5 (`ducker_ocr`)** | `Done` | เปิดใช้ `ducker_ocr` (`Thai-OCR-Error-Restorer`, Tier 1 Rule-based Normalizer, `rag_stage: ingest`) + Preset `Full RAG Prep` (`ducker_ocr → ducker_pii → ducker_chunk`), `pytest` 13/13 ผ่าน |
 
 ---
 
@@ -33,3 +34,4 @@
 * [x] **ขั้นที่ 5 — เอกสาร, API Status & Hub:** ปรับ `README.md` เป็น DuckerFlow Ecosystem Hub + แยก License รายโปรเจกต์, เพิ่ม Backend `GET /` HTML Status Page (แสดงเฉพาะโหนด `ready`), Swagger UI (`/docs`) examples, และ `POST /v1/nodes/{node_id}/run` พร้อม `docs/ADDING_NEW_NODE.md`
 * [x] **ขั้นที่ 6 — ทดสอบขยายระบบ (โหนดที่ 4):** เปิดใช้งาน `ducker_chunk` (`Thai-RAG-Clause-Chunker`, CPU-only, pin `4df6b1c`, `rag_stage: chunk`) พร้อม Preset 3 `RAG Ready` (`ducker_pii` → `ducker_chunk`) และเพิ่ม License `Apache-2.0` ใน `README.md` *(ส่วนอีก 3 โหนดที่เหลือคงสถานะ `Coming soon` จนกว่าจะปล่อยจริง)*
 * [x] **ขั้นที่ 7 — Hardening, Security & Dynamic Sync:** แก้ `ducker_pii` (Subword BIO healing, Sliding Window ครอบคลุม `3,000` ตัวอักษร, รองรับ `mask_mode`), ป้องกันการเปิดเผยรายละเอียด/samples ของโหนดที่ยังไม่ปล่อยบน Public API & UI, รองรับ Backend-driven `NodeCatalogMeta` และ isolation เทส (`ruff` ผ่าน, `pytest` รวม **13/13** ผ่าน, `next build` ผ่าน)
+* [x] **ขั้นที่ 8 — เปิดใช้งานโหนดที่ 5 (`ducker_ocr`):** เปิดใช้งาน `ducker_ocr` (`Thai-OCR-Error-Restorer`, Tier 1 Rule-based Normalizer, `rag_stage: ingest`) พร้อม Preset `Full RAG Prep` (`ducker_ocr → ducker_pii → ducker_chunk`) และอัปเดต `README.md` *(เหลือรอปล่อย 2 โหนด: `ducker_sku`, `ducker_query`)*
