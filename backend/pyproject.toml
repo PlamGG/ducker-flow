@@ -22,7 +22,7 @@ dependencies = [
     "tokenizers==0.20.3",
     "huggingface-hub==0.26.2",
     "python-crfsuite==0.9.11",
-    "pythainlp==5.0.5",
+    "pythainlp==5.4.1",
     "rapidfuzz==3.10.1",
 ]
 
