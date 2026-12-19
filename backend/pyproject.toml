@@ -23,7 +23,7 @@ dependencies = [
     "huggingface-hub==0.26.2",
     "python-crfsuite==0.9.11",
     "pythainlp==5.0.5",
-    "rapidfuzz==3.10.1",
+    "rapidfuzz==3.14.7",
 ]
 
 [project.optional-dependencies]
